@@ -11,7 +11,8 @@
 //         porta, chave, pe, hub, tampa_hub, base_eletronica, base_agua,
 //         bandeja_basys, suporte_pir, capuz_pir, suporte_ultrassom,
 //         suporte_laser, suporte_ldr, suporte_modulo, suporte_estrobo,
-//         tapete_fsr_base, tapete_fsr_tampa, teste_encaixe, montagem
+//         tapete_fsr_base, tapete_fsr_tampa, teste_encaixe, berco_esp32, montagem
+//  Visualizacao: vis_sensores (cada sensor no seu suporte), vis_porta
 // =====================================================================
 
 part = "montagem";
@@ -530,6 +531,117 @@ module vis_porta() {
     color("Red") translate([xd0 - 18, BEAM_Y, BEAM_Z]) rotate([0, 90, 0]) cylinder(d = 1, h = (xd1 + 22) - (xd0 - 18), $fn = 8);
 }
 if (part == "vis_porta") vis_porta();
+
+// =====================================================================
+//  BERCO DA ESP32 (G4: espaco proprio para a ESP32, aparafusa na grade
+//  de furos M3 da base_eletronica ou de qualquer base)
+//  Placa com os pinos para baixo, apoiada so pelas pontas: os conectores
+//  dupont ficam livres por baixo e os fios saem pelas laterais abertas.
+//  Ponta da antena entra sob a trava; ponta do USB fica no apoio
+//  (um pingo de cola quente ou fita dupla-face segura).
+// =====================================================================
+ESP_L = 55.5;   // comprimento da placa (DevKit 38 pinos ~54,4; 30 pinos ~51,5): meca e ajuste
+ESP_H = 22;     // altura do apoio: espaco para os conectores dupont por baixo
+ESP_T = 1.6;    // espessura da placa
+module berco_esp32() difference() {
+    union() {
+        translate([-(ESP_L/2 + 8), -18, 0]) cube([ESP_L + 16, 36, 3]);                      // base
+        translate([-(ESP_L/2 + 8), -9, 0]) cube([10.5, 18, ESP_H + ESP_T + 0.4 + 2]);       // ponta da antena (com trava)
+        translate([ESP_L/2 - 2.5, -9, 0]) cube([2.5, 18, ESP_H]);                           // apoio da ponta do USB
+        translate([ESP_L/2, -9, 0]) cube([8, 18, ESP_H - 7]);                                // mais baixo: livre p/ o plugue USB
+    }
+    translate([-ESP_L/2 - 0.6, -9.5, ESP_H]) cube([3.1 + 0.01, 19, ESP_T + 0.4]);           // fenda sob a trava
+    for (sx = [-20, 20]) translate([sx, 0, -1]) cylinder(d = 3.4, h = 5);                     // M3 na grade de 20 mm
+    translate([-ESP_L/2 - 6, -12, 2.99]) linear_extrude(0.8) text("ANTENA", size = 3.2, font = "Liberation Sans:style=Bold");
+}
+if (part == "berco_esp32") berco_esp32();
+
+// =====================================================================
+//  VISUALIZACAO: cada sensor montado no seu suporte (so para conferir)
+//  Parede cinza = qualquer parede (topo em z = 0, comodo em y > 0).
+// =====================================================================
+module rotulo(t, x, y) color("Black") translate([x, y, -HW + 0.2]) linear_extrude(0.6)
+    text(t, size = 8, halign = "center", font = "Liberation Sans:style=Bold");
+module placa(c, p, s) color(c) translate(p) cube(s);
+
+module vis_sensores() {
+    color("Gainsboro") translate([-45, -WT, -HW]) cube([400, WT, HW]);                       // parede
+    color("WhiteSmoke") translate([-45, -WT, -HW - 2]) cube([400, 110, 2]);                  // piso
+
+    // PIR HC-SR501 na frente dos espacadores de 16 mm; capuz sobre a lente
+    color("SteelBlue") suporte_pir_inst();
+    placa("ForestGreen", [-16, 19.1, -32], [32, 1.6, 24]);
+    color("White") translate([0, 20.7, -20]) rotate([-90, 0, 0]) { cylinder(d = 23, h = 4); translate([0, 0, 4]) sphere(d = 22); }
+    color("Orange", 0.55) translate([0, 20.7, -20]) rotate([-90, 0, 0]) capuz_pir();
+
+    // HC-SR04 desce por cima entre os trilhos; pinos atravessam a prateleira
+    translate([80, 0, 0]) {
+        color("SteelBlue") suporte_ultrassom_inst();
+        placa("RoyalBlue", [-22.5, 6.3, -32.2], [45, 1.6, 20]);
+        for (sx = [-13.5, 13.5]) color("Silver") translate([sx, 7.9, -22.2]) rotate([-90, 0, 0]) cylinder(d = 16, h = 12);
+        for (i = [0:3]) color("Gold") translate([-3.8 + i*2.54, 7, -38]) cube([0.6, 0.6, 6]);
+    }
+
+    // Modulo generico (som KY-038, vibracao SW-420, comparador do FSR): M3 em cima, abracadeira embaixo
+    translate([155, 0, 0]) {
+        color("SteelBlue") suporte_modulo_inst();
+        placa("RoyalBlue", [-7, 7.1, -50], [14, 1.6, 34]);
+        color("Silver") translate([0, 7.1, -20]) rotate([-90, 0, 0]) cylinder(d = 5.5, h = 3);   // cabeca do M3
+        color("Black") translate([-14, 8.7, -29.2]) cube([28, 0.8, 3]);                          // abracadeira
+        for (i = [0:2]) color("Gold") translate([-2.5 + i*2.54, 7.6, -56]) cube([0.6, 0.6, 6]);
+    }
+
+    // Tapete do FSR no piso (vista explodida: tampa levantada)
+    translate([245, 45, -HW]) {
+        color("SteelBlue") tapete_fsr_base();
+        color("Black") translate([0, 0, 4.3]) cylinder(d = 18.3, h = 0.4);
+        color("Black") translate([-3, -40, 4.3]) cube([6, 40, 0.4]);
+        color("LightSteelBlue", 0.8) translate([0, 0, 22]) tapete_fsr_tampa();
+    }
+
+    // Berco da ESP32 (vai na base_eletronica)
+    translate([325, 45, -HW]) {
+        color("SteelBlue") berco_esp32();
+        placa("DimGray", [-ESP_L/2, -14, ESP_H], [ESP_L, 28, ESP_T]);
+        color("Silver") translate([-ESP_L/2 + 1, -9, ESP_H + ESP_T]) cube([18, 18, 3]);
+        for (sy = [-12.7, 12.7], i = [0:18]) color("Gold") translate([-ESP_L/2 + 4 + i*2.54, sy, ESP_H - 8]) cube([0.6, 0.6, 8]);
+    }
+}
+if (part == "vis_sensores") {
+    rotate([0, 0, 180]) vis_sensores();   // girada: comodo voltado para a camera
+    rotulo("PIR", 0, -62); rotulo("ULTRASSOM", -80, -62); rotulo("MODULO", -155, -62);
+    rotulo("TAPETE FSR", -245, -98); rotulo("ESP32", -325, -98);
+}
+
+// barreira com as placas no lugar
+module vis_barreira() {
+    vis_porta();
+    xd0 = L_EXT/2 - DW/2; xd1 = L_EXT/2 + DW/2;
+    zs = BEAM_Z - KY_H - 1.6;
+    translate([xd0 - 30, 0, 0]) {                                                              // KY-008 deitado
+        placa("Crimson", [-13.7, BEAM_Y - KY_W/2, zs], [KY_L, KY_W, 1.6]);
+        color("Gold") translate([-2, BEAM_Y, BEAM_Z]) rotate([0, 90, 0]) cylinder(d = KY_D, h = 13);
+    }
+    translate([xd1 + 50, 0, 0]) {                                                              // modulo LDR em pe
+        zb = BEAM_Z - 2.5;
+        placa("RoyalBlue", [-1.6, BEAM_Y - LDR_W/2, zb], [1.6, LDR_W, LDR_L]);
+        color("Peru") translate([-1.6, BEAM_Y, BEAM_Z]) rotate([0, -90, 0]) cylinder(d = 5, h = LDR_UP);
+    }
+}
+if (part == "vis_barreira") vis_barreira();
+
+// ultrassom de perto: a placa entra por cima, entre os trilhos (vista explodida)
+module vis_ultrassom() {
+    color("Gainsboro") translate([-45, -WT, -HW]) cube([90, WT, HW]);
+    color("SteelBlue") suporte_ultrassom_inst();
+    translate([0, 0, 40]) {
+        placa("RoyalBlue", [-22.5, 6.3, -32.2], [45, 1.6, 20]);
+        for (sx = [-13.5, 13.5]) color("Silver") translate([sx, 7.9, -22.2]) rotate([-90, 0, 0]) cylinder(d = 16, h = 12);
+        for (i = [0:3]) color("Gold") translate([-3.8 + i*2.54, 7, -38]) cube([0.6, 0.6, 6]);
+    }
+    color("Red") translate([0, 30, 20]) rotate([180, 0, 0]) { cylinder(d = 2.5, h = 22); translate([0, 0, 22]) cylinder(d1 = 7, d2 = 0, h = 8); }
+}
+if (part == "vis_ultrassom") rotate([0, 0, 180]) vis_ultrassom();
 
 // =====================================================================
 //  KITS DE PAREDES EM PE (8 paredes por mesa, ligadas por pontes finas)
