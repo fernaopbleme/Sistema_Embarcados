@@ -7,9 +7,9 @@ Casa com 4 zonas, central determinística em FPGA (Basys 3), ESP32 com MQTT/TLS,
 
 | Pessoa | Nome | Foco |
 |---|---|---|
-| A | _(preencher)_ | MEFs, Block Design, XDC, testbenches |
-| B | _(preencher)_ | Sensores, placa de interface, potência, maquete |
-| C | Fernão | Firmware da ESP32, nuvem (EMQX), banco, backend e webapp |
+| A | _(preencher)_ |  Block Design, XDC, testbenches |
+| B | _(preencher)_ | Sensores, placa de interface, potência |
+| C | Fernão | Firmware da ESP32, nuvem (EMQX), banco, backend e webapp, maquete, MEFs|
 
 Todos precisam dominar o sistema inteiro para a arguição.
 
