@@ -24,3 +24,16 @@ Num segundo Terminal (com `source .venv/bin/activate`):
 python3 backend/simulador/escuta.py                  # mostra tudo que passa em g4/#
 python3 backend/simulador/escuta.py --cmd DESARMAR   # manda um comando e mostra a resposta
 ```
+
+## Ponte MQTT <-> Supabase (`ponte/ponte.py`)
+
+É o backend de verdade: grava estado e eventos no Supabase e leva os comandos do app até a central.
+Precisa de `SUPABASE_URL` e `SUPABASE_SERVICE_KEY` no `.env`.
+
+```bash
+pip install -r backend/ponte/requirements.txt   # só na primeira vez
+python3 backend/ponte/ponte.py
+```
+
+Comandos com mais de 60 s sem envio (backend fora do ar) são descartados como "expirado", para a casa
+não armar ou desarmar horas depois do pedido.
