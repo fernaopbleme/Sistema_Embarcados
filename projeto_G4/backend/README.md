@@ -15,3 +15,12 @@ python3 backend/simulador/central_falsa.py
 
 Comandos: `a` arma, `d` desarma, `3` viola a zona 3, `3d` viola só com 1 sensor (degradado),
 `f2` liga ou desliga uma falha na zona 2, `i4` isola a zona 4, `r` reconhece, `s` mostra o estado, `q` sai.
+
+## Escuta (ver as mensagens e mandar comandos como o app)
+
+Num segundo Terminal (com `source .venv/bin/activate`):
+
+```bash
+python3 backend/simulador/escuta.py                  # mostra tudo que passa em g4/#
+python3 backend/simulador/escuta.py --cmd DESARMAR   # manda um comando e mostra a resposta
+```
