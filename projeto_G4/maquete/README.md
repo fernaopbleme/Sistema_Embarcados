@@ -46,7 +46,7 @@ Os arquivos `parede_*.stl` avulsos continuam na pasta, para reimprimir uma pared
 | berco_esp32 | 1 | PLA | ESP32 com espaço próprio; 2 parafusos M3 na grade da `base_eletronica` |
 | suporte_estrobo | 1 | PLA | teste o calor do dissipador antes; PLA amolece perto de 60 °C |
 
-Os suportes de sensor já saem deitados, na orientação de impressão, e encaixam por cima de qualquer parede.
+Os suportes de sensor já saem na orientação de impressão e encaixam por cima de qualquer parede. **`suporte_laser`, `suporte_ldr`, `suporte_ultrassom` e `suporte_pir` precisam de suporte de impressão** (no Orca: só nessas peças, tipo árvore, "somente na mesa"): têm partes em balanço (prateleira e guia do laser, tubo do LDR, prateleira e trilhos do ultrassom, pinos do PIR). As demais peças imprimem sem suporte.
 
 ## 3. Ferragens
 
