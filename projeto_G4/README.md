@@ -9,7 +9,7 @@ Casa com 4 zonas, central determinística em FPGA (Basys 3), ESP32 com MQTT/TLS,
 |---|---|---|
 | A | _(preencher)_ | MEFs, Block Design, XDC, testbenches |
 | B | _(preencher)_ | Sensores, placa de interface, potência, maquete |
-| C | _(preencher)_ | ESP32, nuvem, banco, app e agente |
+| C | Fernão | Firmware da ESP32, nuvem (EMQX), banco, backend e webapp |
 
 Todos precisam dominar o sistema inteiro para a arguição.
 
@@ -35,7 +35,7 @@ fpga/          VHDL, testbenches, XDC e Block Design exportado em Tcl
   bd/            Block Design exportado (write_bd_tcl)
 esp32/         firmware (segredos em secrets.h, fora do Git)
 backend/       coletor MQTT -> Supabase, SQL do banco, estatísticas
-app/           aplicativo Flutter (painel, comandos, agente)
+app/           webapp (painel, comandos, agente)
 maquete/       modelo OpenSCAD, STLs e guia de montagem
 docs/          relatório, figuras, Canvas, lista de compras
 testes/        roteiros e medições dos ensaios

@@ -6,7 +6,7 @@ Ordem dos fontes (um de cada vez). `src/atrasador.vhd` é a cópia do professor 
 |---|---|---|---|
 | 1 | src/mef_zona.vhd | A | feito, simulado |
 | 2 | sim/tb_mef_zona.vhd | A | feito, 16 casos passando |
-| 3 | src/unidade_controle.vhd (adaptada do professor) | A | a fazer |
+| 3 | src/unidade_controle.vhd (adaptada do professor) | A | feito, simulado (ver docs/fpga_mudancas.md) |
 | 4 | src/temporizador.vhd (atraso 0 a 120 s) | A | a fazer |
 | 5 | src/filtro_sensor.vhd | B | a fazer |
 | 6 | src/ultrassom.vhd | B | a fazer |
