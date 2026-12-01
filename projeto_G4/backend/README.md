@@ -37,3 +37,9 @@ python3 backend/ponte/ponte.py
 
 Comandos com mais de 60 s sem envio (backend fora do ar) são descartados como "expirado", para a casa
 não armar ou desarmar horas depois do pedido.
+
+## Bot do Telegram (`ponte/telegram.py`)
+
+Roda dentro da ponte quando `TELEGRAM_TOKEN` está no `.env`. Avisa todos os moradores ligados quando há
+zona violada, alarme, falha ou a central fica sem internet. `/status` mostra o estado da casa.
+O morador liga o Telegram pelo botão do app (link de uso único; `backend/sql/002_telegram.sql`).

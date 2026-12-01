@@ -6,6 +6,7 @@ Backend que liga o broker MQTT (EMQX) ao banco (Supabase).
   MQTT -> banco : estado retido vai para estado_atual; g4/evento vai para eventos;
                   g4/cmd/resposta completa a linha do comando em comandos.
   banco -> MQTT : a cada 1 s procura comandos novos (enviado_em vazio) e publica em g4/cmd.
+  Telegram      : avisa os moradores (zona violada, alarme, falha, central sem internet).
 
 Configuração: .env na raiz do repositório (local) ou variáveis de ambiente (Azure).
 Uso: python3 backend/ponte/ponte.py
@@ -17,11 +18,14 @@ import re
 import ssl
 import time
 import uuid
+from collections import deque
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import httpx
 import paho.mqtt.client as mqtt
+
+from telegram import Bot
 
 try:
     import certifi
@@ -53,6 +57,7 @@ MQTT_USUARIO = os.environ.get("BACKEND_MQTT_USUARIO") or env("MQTT_USUARIO")
 MQTT_SENHA = os.environ.get("BACKEND_MQTT_SENHA") or env("MQTT_SENHA")
 REST = os.environ.get("SUPABASE_REST_URL") or env("SUPABASE_URL").rstrip("/") + "/rest/v1"
 CHAVE = env("SUPABASE_SERVICE_KEY")
+TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN", "")   # opcional: sem ele a ponte roda sem bot
 COMANDO_VALIDADE_S = 60   # comando mais velho que isso é descartado (não arma a casa horas depois)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S")
@@ -94,6 +99,36 @@ class Banco:
     def atualizar_comando(self, cid, campos):
         self._ok(self.http.patch("/comandos", params={"id": f"eq.{cid}"}, json=campos))
 
+    # --- Telegram
+    def perfis_com_telegram(self):
+        r = self._ok(self.http.get("/perfis", params={"select": "telegram_chat_id",
+                                                      "telegram_chat_id": "not.is.null"}))
+        return r.json() if r.status_code == 200 else []
+
+    def vincular_telegram(self, codigo, chat_id):
+        """Acha o perfil pelo código de uso único, salva o chat e apaga o código."""
+        r = self._ok(self.http.patch("/perfis", params={"telegram_token": f"eq.{codigo}"},
+                                     headers={"Prefer": "return=representation"},
+                                     json={"telegram_chat_id": chat_id, "telegram_token": None}))
+        linhas = r.json() if r.status_code == 200 else []
+        return linhas[0] if linhas else None
+
+    def chat_vinculado(self, chat_id):
+        r = self._ok(self.http.get("/perfis", params={"select": "id", "telegram_chat_id": f"eq.{chat_id}"}))
+        return r.status_code == 200 and len(r.json()) > 0
+
+    def resumo_estado(self):
+        r = self._ok(self.http.get("/estado_atual", params={"select": "chave,dados"}))
+        est = {l["chave"]: l["dados"] for l in r.json()} if r.status_code == 200 else {}
+        linhas = [f"Central: {NOME_CENTRAL.get(est.get('central', {}).get('estado'), 'sem informação')}"]
+        if est.get("esp", {}).get("status") != "online":
+            linhas.append("(central sem internet: pode estar desatualizado)")
+        for n in range(1, 5):
+            z = est.get(f"zona/{n}", {})
+            extra = " - FALHA" if z.get("falha") else ""
+            linhas.append(f"Zona {n} ({COMODOS[n]}): {NOME_ZONA.get(z.get('estado'), 'sem informação')}{extra}")
+        return "\n".join(linhas)
+
 
 def agora():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -103,7 +138,30 @@ def ler_ts(texto):
     return datetime.fromisoformat(texto.replace("Z", "+00:00"))
 
 
+# ---------------------------------------------------------------- textos dos avisos
+COMODOS = {1: "noroeste", 2: "nordeste", 3: "sudoeste", 4: "sudeste"}
+NOME_CENTRAL = {"DESARMADO": "desarmada", "TEMPO_SAIDA": "armando (tempo de saída)",
+                "ARMADO": "armada", "ATRASO": "atraso de entrada", "ALARME": "EM ALARME"}
+NOME_ZONA = {"ISOLADA": "isolada", "MONITORA": "monitorando", "VIGIA": "vigiando",
+             "CONFIRMA": "confirmando", "AL_NORMAL": "VIOLADA", "AL_DEG": "VIOLADA (degradado)"}
+
+
+def texto_aviso(e):
+    """Só estes eventos viram aviso no Telegram; o resto fica no histórico do app."""
+    z, d = e.get("zona"), e.get("detalhe") or ""
+    return {
+        "ZONA_VIOLADA": f"🚨 Zona {z} ({COMODOS.get(z, '?')}) violada" + (f" - {d}" if d else ""),
+        "ALARME": "🔊 ALARME DISPARADO" + (f" - {d}" if d else ""),
+        "FALHA": f"⚠️ Falha na zona {z} ({COMODOS.get(z, '?')})" + (f" - {d}" if d else ""),
+        "ESP_REINICIADA": "⚠️ A ESP32 travou e foi reiniciada pelo FPGA",
+    }.get(e.get("tipo"))
+
+
 banco = Banco()
+bot = Bot(TELEGRAM_TOKEN, banco, os.environ.get("TELEGRAM_API", "https://api.telegram.org")) \
+    if TELEGRAM_TOKEN else None
+avisados = deque(maxlen=200)     # ids de eventos já avisados (QoS 1 pode repetir mensagem)
+ultimo_esp = {"status": None}    # para avisar só quando a ESP muda de online/offline
 
 # ---------------------------------------------------------------- MQTT -> banco
 RE_ZONA = re.compile(rf"^{re.escape(P)}/zona/([1-4])/estado$")
@@ -116,6 +174,10 @@ def ao_receber(_c, _u, msg):
             texto = msg.payload.decode()
             banco.salvar_estado("esp", {"status": texto}, agora())
             log.info("ESP %s", texto)
+            anterior, ultimo_esp["status"] = ultimo_esp["status"], texto
+            if bot and anterior is not None and anterior != texto:
+                bot.avisar_todos("📡 Central sem conexão com a internet" if texto == "offline"
+                                 else "✅ Central conectada de novo")
             return
         dados = json.loads(msg.payload)
         if topico == f"{P}/central/estado":
@@ -126,6 +188,10 @@ def ao_receber(_c, _u, msg):
         elif topico == f"{P}/evento":
             banco.salvar_evento(dados)
             log.info("evento %s%s", dados.get("tipo"), f" zona {dados['zona']}" if dados.get("zona") else "")
+            aviso = texto_aviso(dados)
+            if bot and aviso and dados["id"] not in avisados:
+                avisados.append(dados["id"])
+                bot.avisar_todos(aviso)
         elif topico == f"{P}/cmd/resposta":
             uuid.UUID(str(dados.get("id")))          # ignora respostas sem id válido
             banco.atualizar_comando(dados["id"], {"ok": bool(dados.get("ok")),
@@ -174,6 +240,10 @@ def enviar_comandos():
 def main():
     cliente.connect(env("MQTT_HOST"), int(os.environ.get("MQTT_PORTA", "8883")), keepalive=30)
     cliente.loop_start()
+    if bot:
+        bot.iniciar()
+    else:
+        log.info("sem TELEGRAM_TOKEN: rodando sem o bot do Telegram")
     log.info("ponte rodando (Ctrl+C para parar)")
     try:
         while True:

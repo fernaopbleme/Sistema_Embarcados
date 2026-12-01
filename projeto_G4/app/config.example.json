@@ -1,4 +1,5 @@
 {
   "SUPABASE_URL": "https://ID-DO-PROJETO.supabase.co",
-  "SUPABASE_ANON_KEY": "cole-aqui-a-chave-anon-publica"
+  "SUPABASE_ANON_KEY": "cole-aqui-a-chave-anon-publica",
+  "TELEGRAM_BOT": "nome_do_bot_sem_arroba"
 }
