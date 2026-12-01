@@ -41,3 +41,6 @@ __pycache__/
 
 # Sistema
 .DS_Store
+
+# App: URL e chave do Supabase
+app/config.json
