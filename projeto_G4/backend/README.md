@@ -1,3 +1,39 @@
-# Backend — responsável: Pessoa C
+# Backend — responsável: Fernão
 
-Coletor MQTT -> Supabase, SQL das tabelas (eventos, comandos, consumo, rotulos), estatísticas e avisos.
+## Central falsa (simulador da ESP32 + FPGA)
+
+Publica nos mesmos tópicos da ESP32 real (`docs/topicos_mqtt.md`), para testar a nuvem, o banco e o app sem hardware.
+
+```bash
+cd ~/Downloads/EMBARCADOS/projeto_G4
+python3 -m venv .venv                 # só na primeira vez
+source .venv/bin/activate
+pip install -r backend/simulador/requirements.txt
+cp .env.example .env                  # só na primeira vez; depois edite o .env
+python3 backend/simulador/central_falsa.py
+```
+
+Comandos: `a` arma, `d` desarma, `3` viola a zona 3, `3d` viola só com 1 sensor (degradado),
+`f2` liga ou desliga uma falha na zona 2, `i4` isola a zona 4, `r` reconhece, `s` mostra o estado, `q` sai.
+
+## Escuta (ver as mensagens e mandar comandos como o app)
+
+Num segundo Terminal (com `source .venv/bin/activate`):
+
+```bash
+python3 backend/simulador/escuta.py                  # mostra tudo que passa em g4/#
+python3 backend/simulador/escuta.py --cmd DESARMAR   # manda um comando e mostra a resposta
+```
+
+## Ponte MQTT <-> Supabase (`ponte/ponte.py`)
+
+É o backend de verdade: grava estado e eventos no Supabase e leva os comandos do app até a central.
+Precisa de `SUPABASE_URL` e `SUPABASE_SERVICE_KEY` no `.env`.
+
+```bash
+pip install -r backend/ponte/requirements.txt   # só na primeira vez
+python3 backend/ponte/ponte.py
+```
+
+Comandos com mais de 60 s sem envio (backend fora do ar) são descartados como "expirado", para a casa
+não armar ou desarmar horas depois do pedido.

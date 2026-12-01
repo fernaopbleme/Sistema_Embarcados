@@ -1,0 +1,46 @@
+# Vivado (projeto gerado — só fontes, XDC e Tcl entram no Git)
+*.cache/
+*.hw/
+*.runs/
+*.sim/
+*.gen/
+*.ip_user_files/
+*.srcs/
+*.xpr
+.Xil/
+*.jou
+*.log
+*.str
+*.backup.*
+*.wdb
+xsim.dir/
+webtalk*
+
+# Simulação no Mac (NVC)
+work/
+*.fst
+*.vcd
+*.ghw
+
+# Segredos (senhas de Wi-Fi, chaves do MQTT e do Supabase)
+secrets.h
+.env
+*.pem
+
+# ESP32 / PlatformIO / Arduino
+.pio/
+build/
+
+# Flutter
+.dart_tool/
+app/build/
+
+# Python
+__pycache__/
+.venv/
+
+# Sistema
+.DS_Store
+
+# App: URL e chave do Supabase
+app/config.json
