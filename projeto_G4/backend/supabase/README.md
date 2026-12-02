@@ -53,11 +53,17 @@ Supabase > **Edge Functions** > **Secrets** > adicione:
 |---|---|
 | `G4_SEGREDO` | o texto do passo 1 |
 | `NTFY_TOPICO` | o mesmo do `.env` |
+| `NTFY_TOKEN` | token de uma conta grátis do ntfy.sh (ver abaixo) |
 | `EMQX_API` | endereço da API do passo 2 (termina em `/api/v5`) |
 | `EMQX_APP_ID` | App ID do passo 2 |
 | `EMQX_APP_SECRET` | App Secret do passo 2 |
 
 `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` o Supabase já entrega às funções sozinho.
+
+**Por que o `NTFY_TOKEN`:** sem login, o ntfy.sh conta o limite diário de mensagens por IP. As Edge
+Functions saem por IPs divididos com muitos outros projetos, então o limite já chega estourado (erro
+`429 daily message quota reached` no log). Com uma conta grátis o limite passa a ser só seu:
+ntfy.sh > **Sign up** (sem cartão) > **Account** > **Access tokens** > **Create access token**.
 
 ## 5. Regra no EMQX (MQTT → mqtt-entrada)
 

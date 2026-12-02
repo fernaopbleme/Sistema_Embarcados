@@ -16,6 +16,8 @@
 // Segredos (Supabase > Edge Functions > Secrets):
 //   G4_SEGREDO     texto longo aleatório; o EMQX manda no cabeçalho x-g4-segredo
 //   NTFY_TOPICO    tópico do ntfy (o mesmo do .env); vazio = sem push
+//   NTFY_TOKEN     token de uma conta grátis do ntfy.sh (tk_...). Sem ele o ntfy.sh conta o limite
+//                  diário pelo IP, e o IP das Edge Functions é dividido com outros projetos (dá 429)
 //   NTFY_SERVIDOR  opcional, padrão https://ntfy.sh
 //   MQTT_PREFIXO   opcional, padrão g4
 // SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY o próprio Supabase já fornece.
@@ -28,6 +30,7 @@ const CHAVE = env("SUPABASE_SERVICE_ROLE_KEY");
 const SEGREDO = env("G4_SEGREDO");
 const NTFY_TOPICO = env("NTFY_TOPICO");
 const NTFY_SERVIDOR = env("NTFY_SERVIDOR", "https://ntfy.sh").replace(/\/$/, "");
+const NTFY_TOKEN = env("NTFY_TOKEN");
 
 const RE_ZONA = new RegExp(`^${P.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/zona/([1-4])/estado$`);
 const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -103,7 +106,10 @@ async function avisar([titulo, texto, prioridade, tags]: Aviso) {
     // publicação em JSON: aceita acentos e emojis no título
     const r = await fetch(NTFY_SERVIDOR + "/", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(NTFY_TOKEN ? { Authorization: `Bearer ${NTFY_TOKEN}` } : {}),
+      },
       body: JSON.stringify({ topic: NTFY_TOPICO, title: titulo, message: texto, priority: prioridade, tags }),
     });
     if (r.status !== 200) console.error("ntfy recusou:", (await r.text()).slice(0, 200));
