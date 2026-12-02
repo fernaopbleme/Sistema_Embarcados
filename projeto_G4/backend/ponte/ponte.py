@@ -6,7 +6,8 @@ Backend que liga o broker MQTT (EMQX) ao banco (Supabase).
   MQTT -> banco : estado retido vai para estado_atual; g4/evento vai para eventos;
                   g4/cmd/resposta completa a linha do comando em comandos.
   banco -> MQTT : a cada 1 s procura comandos novos (enviado_em vazio) e publica em g4/cmd.
-  Telegram      : avisa os moradores (zona violada, alarme, falha, central sem internet).
+  Avisos        : zona violada, alarme, falha, central sem internet -> ntfy (push no celular)
+                  e, se configurado, Telegram.
 
 Configuração: .env na raiz do repositório (local) ou variáveis de ambiente (Azure).
 Uso: python3 backend/ponte/ponte.py
@@ -25,6 +26,7 @@ from pathlib import Path
 import httpx
 import paho.mqtt.client as mqtt
 
+from ntfy import Ntfy
 from telegram import Bot
 
 try:
@@ -58,6 +60,7 @@ MQTT_SENHA = os.environ.get("BACKEND_MQTT_SENHA") or env("MQTT_SENHA")
 REST = os.environ.get("SUPABASE_REST_URL") or env("SUPABASE_URL").rstrip("/") + "/rest/v1"
 CHAVE = env("SUPABASE_SERVICE_KEY")
 TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN", "")   # opcional: sem ele a ponte roda sem bot
+NTFY_TOPICO = os.environ.get("NTFY_TOPICO", "")         # opcional: sem ele, sem push pelo ntfy
 COMANDO_VALIDADE_S = 60   # comando mais velho que isso é descartado (não arma a casa horas depois)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S")
@@ -147,19 +150,32 @@ NOME_ZONA = {"ISOLADA": "isolada", "MONITORA": "monitorando", "VIGIA": "vigiando
 
 
 def texto_aviso(e):
-    """Só estes eventos viram aviso no Telegram; o resto fica no histórico do app."""
+    """Só estes eventos viram aviso; o resto fica no histórico do app.
+    Devolve (título, texto, prioridade 1-5 do ntfy, tags/emojis do ntfy) ou None."""
     z, d = e.get("zona"), e.get("detalhe") or ""
+    onde = f"Zona {z} ({COMODOS.get(z, '?')})"
     return {
-        "ZONA_VIOLADA": f"🚨 Zona {z} ({COMODOS.get(z, '?')}) violada" + (f" - {d}" if d else ""),
-        "ALARME": "🔊 ALARME DISPARADO" + (f" - {d}" if d else ""),
-        "FALHA": f"⚠️ Falha na zona {z} ({COMODOS.get(z, '?')})" + (f" - {d}" if d else ""),
-        "ESP_REINICIADA": "⚠️ A ESP32 travou e foi reiniciada pelo FPGA",
+        "ZONA_VIOLADA": (f"🚨 {onde} violada", d or "sensor disparou", 5, ["rotating_light"]),
+        "ALARME": ("🔊 ALARME DISPARADO", d or "sirene e contramedidas ligadas", 5, ["loudspeaker"]),
+        "FALHA": (f"⚠️ Falha na {onde.lower()}", d or "verifique o sensor", 4, ["warning"]),
+        "ESP_REINICIADA": ("⚠️ ESP32 reiniciada", "travou e foi reiniciada pelo FPGA", 3, ["warning"]),
     }.get(e.get("tipo"))
+
+
+def avisar(aviso):
+    """Manda o aviso por todos os canais configurados."""
+    titulo, texto, prioridade, tags = aviso
+    if push:
+        push.avisar(titulo, texto, prioridade, tags)
+    if bot:
+        bot.avisar_todos(f"{titulo}\n{texto}")
 
 
 banco = Banco()
 bot = Bot(TELEGRAM_TOKEN, banco, os.environ.get("TELEGRAM_API", "https://api.telegram.org")) \
     if TELEGRAM_TOKEN else None
+push = Ntfy(NTFY_TOPICO, os.environ.get("NTFY_SERVIDOR", "https://ntfy.sh"),
+            os.environ.get("NTFY_TOKEN") or None) if NTFY_TOPICO else None
 avisados = deque(maxlen=200)     # ids de eventos já avisados (QoS 1 pode repetir mensagem)
 ultimo_esp = {"status": None}    # para avisar só quando a ESP muda de online/offline
 
@@ -175,9 +191,10 @@ def ao_receber(_c, _u, msg):
             banco.salvar_estado("esp", {"status": texto}, agora())
             log.info("ESP %s", texto)
             anterior, ultimo_esp["status"] = ultimo_esp["status"], texto
-            if bot and anterior is not None and anterior != texto:
-                bot.avisar_todos("📡 Central sem conexão com a internet" if texto == "offline"
-                                 else "✅ Central conectada de novo")
+            if anterior is not None and anterior != texto:
+                avisar(("📡 Central sem internet", "os avisos podem atrasar", 4, ["satellite"])
+                       if texto == "offline" else
+                       ("✅ Central conectada de novo", "avisos normalizados", 2, ["white_check_mark"]))
             return
         dados = json.loads(msg.payload)
         if topico == f"{P}/central/estado":
@@ -189,9 +206,9 @@ def ao_receber(_c, _u, msg):
             banco.salvar_evento(dados)
             log.info("evento %s%s", dados.get("tipo"), f" zona {dados['zona']}" if dados.get("zona") else "")
             aviso = texto_aviso(dados)
-            if bot and aviso and dados["id"] not in avisados:
+            if aviso and dados["id"] not in avisados:
                 avisados.append(dados["id"])
-                bot.avisar_todos(aviso)
+                avisar(aviso)
         elif topico == f"{P}/cmd/resposta":
             uuid.UUID(str(dados.get("id")))          # ignora respostas sem id válido
             banco.atualizar_comando(dados["id"], {"ok": bool(dados.get("ok")),
@@ -242,8 +259,8 @@ def main():
     cliente.loop_start()
     if bot:
         bot.iniciar()
-    else:
-        log.info("sem TELEGRAM_TOKEN: rodando sem o bot do Telegram")
+    log.info("avisos: ntfy %s, Telegram %s", "ligado" if push else "desligado (falta NTFY_TOPICO)",
+             "ligado" if bot else "desligado")
     log.info("ponte rodando (Ctrl+C para parar)")
     try:
         while True:

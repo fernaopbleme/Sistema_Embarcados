@@ -51,11 +51,13 @@ class _TelaInicioState extends State<TelaInicio> {
       appBar: AppBar(
         title: const Text('Alarme G4'),
         actions: [
-          IconButton(
-            tooltip: 'Avisos no Telegram',
-            icon: const Icon(Icons.send),
-            onPressed: _ligarTelegram,
-          ),
+          // Telegram e opcional: o botao so aparece se TELEGRAM_BOT estiver no config.json
+          if (telegramBot.isNotEmpty)
+            IconButton(
+              tooltip: 'Avisos no Telegram',
+              icon: const Icon(Icons.send),
+              onPressed: _ligarTelegram,
+            ),
           IconButton(
             tooltip: 'Sair',
             icon: const Icon(Icons.logout),
