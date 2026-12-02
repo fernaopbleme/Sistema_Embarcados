@@ -1,7 +1,0 @@
-v 4
-file . "zona4_rafael/mef_zona4.vhd" "0e501a949c9c24afac6cb81a9b364acf204fac1a" "20261202141745.719":
-  entity mef_zona4 at 1( 0) + 0 on 13;
-  architecture behavioral of mef_zona4 at 21( 919) + 0 on 14;
-file . "zona2_rafael/mef_zona2.vhd" "859f3ed85e9a9dc23ca82e44520e647348293270" "20261202141745.719":
-  entity mef_zona2 at 22( 464) + 0 on 11;
-  architecture behavioral of mef_zona2 at 41( 1309) + 0 on 12;
