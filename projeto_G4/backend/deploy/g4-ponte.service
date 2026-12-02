@@ -1,0 +1,19 @@
+# Servico do Linux (systemd) que mantem a ponte rodando 24 h na VM da Azure:
+# liga junto com a maquina e reinicia sozinho se o programa cair.
+# Instalado pelo instalar_ponte.sh em /etc/systemd/system/g4-ponte.service
+[Unit]
+Description=Grupo G4 - ponte MQTT <-> Supabase (alarme)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=azureuser
+WorkingDirectory=/home/azureuser/Sistema_Embarcados/projeto_G4
+ExecStart=/home/azureuser/Sistema_Embarcados/projeto_G4/.venv/bin/python backend/ponte/ponte.py
+Restart=always
+RestartSec=5
+# as senhas ficam no .env (mesmo formato do Mac); o ponte.py le esse arquivo
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target
