@@ -80,13 +80,16 @@ EMQX Cloud > deployment > **Data Integration**:
    ```
 3. Na ação: Method `POST`, Body `${.}` (manda `{"topic": ..., "payload": ...}`). Salve.
 
-## 6. Webhook no Supabase (comandos → enviar-comando)
+## 6. Gatilho no banco (comandos → enviar-comando)
 
-Supabase > **Database** > **Webhooks** > **Create a new hook**:
+O painel novo do Supabase nem sempre mostra "Database Webhooks", então o gatilho é feito em SQL
+(`backend/sql/003_webhook_comandos.sql`). No **SQL Editor**:
 
-- Tabela `comandos`, evento **Insert**
-- Tipo **Supabase Edge Functions**, função `enviar-comando`, método `POST`, timeout 5000 ms
-- HTTP Headers: adicione `x-g4-segredo` com o texto do passo 1
+1. Guarde o segredo no Vault (uma vez; não salve no GitHub):
+   `select vault.create_secret('COLE-AQUI-O-G4_SEGREDO', 'g4_segredo');`
+2. Cole e rode o arquivo `003_webhook_comandos.sql` inteiro.
+
+As chamadas aparecem em `select * from net._http_response order by created desc limit 5;`.
 
 ## 7. Testar (sem hardware)
 
