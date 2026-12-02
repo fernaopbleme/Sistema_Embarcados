@@ -25,9 +25,15 @@ python3 backend/simulador/escuta.py                  # mostra tudo que passa em 
 python3 backend/simulador/escuta.py --cmd DESARMAR   # manda um comando e mostra a resposta
 ```
 
-## Ponte MQTT <-> Supabase (`ponte/ponte.py`)
+## Na nuvem: `supabase/` (sem servidor)
 
-É o backend de verdade: grava estado e eventos no Supabase e leva os comandos do app até a central.
+O backend de produção são duas Edge Functions do Supabase ligadas a uma regra do EMQX.
+Passo a passo em [`supabase/README.md`](supabase/README.md). Enquanto elas estiverem ligadas,
+**não rode a ponte**, senão os avisos chegam em dobro.
+
+## Ponte MQTT <-> Supabase (`ponte/ponte.py`) — versão local
+
+Mesma lógica das funções, rodando no Mac (útil para testar sem mexer na nuvem): grava estado e eventos no Supabase e leva os comandos do app até a central.
 Precisa de `SUPABASE_URL` e `SUPABASE_SERVICE_KEY` no `.env`.
 
 ```bash

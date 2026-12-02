@@ -1,0 +1,60 @@
+# Publica o app Flutter (versão web) no GitHub Pages a cada push na main que mexe em projeto_G4/app.
+# Endereço: https://fernaopbleme.github.io/Sistema_Embarcados/
+#
+# Precisa uma vez (Settings do repositório):
+#   Pages > Build and deployment > Source: GitHub Actions
+#   Secrets and variables > Actions > New repository secret:
+#     SUPABASE_URL       https://ID-DO-PROJETO.supabase.co
+#     SUPABASE_ANON_KEY  chave anon (pública; quem protege os dados é o login + RLS)
+name: App web (GitHub Pages)
+
+on:
+  push:
+    branches: [main]
+    paths: ["projeto_G4/app/**", ".github/workflows/app-web.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: projeto_G4/app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: config.json a partir dos secrets
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          test -n "$SUPABASE_URL" && test -n "$SUPABASE_ANON_KEY" || { echo "Falta cadastrar os secrets SUPABASE_URL e SUPABASE_ANON_KEY"; exit 1; }
+          jq -n --arg u "$SUPABASE_URL" --arg k "$SUPABASE_ANON_KEY" \
+            '{SUPABASE_URL: $u, SUPABASE_ANON_KEY: $k, TELEGRAM_BOT: ""}' > config.json
+      - run: flutter pub get
+      - run: flutter build web --release --base-href /${{ github.event.repository.name }}/ --dart-define-from-file=config.json
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: projeto_G4/app/build/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

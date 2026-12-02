@@ -9,7 +9,7 @@ Backend que liga o broker MQTT (EMQX) ao banco (Supabase).
   Avisos        : zona violada, alarme, falha, central sem internet -> ntfy (push no celular)
                   e, se configurado, Telegram.
 
-Configuração: .env na raiz do repositório (local) ou variáveis de ambiente (Azure).
+Configuração: .env na raiz do repositório (local) ou variáveis de ambiente (VM).
 Uso: python3 backend/ponte/ponte.py
 """
 import json

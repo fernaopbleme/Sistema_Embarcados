@@ -1,0 +1,8 @@
+# Só para quem preferir publicar pela CLI (supabase functions deploy).
+# Pelo painel do Supabase não precisa: basta desligar "Enforce JWT verification" em cada função.
+# As duas funções se protegem pelo cabeçalho x-g4-segredo, porque o EMQX e o webhook não têm JWT.
+[functions.mqtt-entrada]
+verify_jwt = false
+
+[functions.enviar-comando]
+verify_jwt = false

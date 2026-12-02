@@ -1,4 +1,8 @@
-# Backend na Azure (VM Linux, sempre ligada)
+# Backend numa VM Linux (opcional)
+
+> **Não é mais o caminho principal.** A Azure for Students ficou sem crédito, então o backend foi para
+> Edge Functions do Supabase (`backend/supabase/README.md`), sem servidor e sem cartão. Este guia vale
+> para qualquer VM Ubuntu (Azure, colega, Raspberry Pi) se um dia for preciso rodar a ponte em Python.
 
 A ponte não é um site: é um programa que fica conectado ao broker 24 horas. Por isso ela roda numa
 **máquina virtual** pequena (Ubuntu, tamanho **B1s**), que a conta *Azure for Students* oferece de graça
