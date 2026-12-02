@@ -103,6 +103,7 @@ O orçamento está no limite. Se faltar pino, serialize o barramento DADOS.
 
 Prévias: `previa_sensores.png` (todos), `previa_ultrassom.png` e `previa_ultrassom_corte.png` (ultrassom de perto) e
 `previa_barreira_placas.png` (laser + LDR na parede da porta).
+Passo a passo com desenho montado e explodido: pasta `montagem/` (PIR, módulos, FSR, reed e ESP32).
 
 **Todos os suportes (o clipe).** A peça sai deitada da impressora. Em pé, a parte de cima é uma "ponte"
 que apoia no topo da parede, a aba curta fica do lado de fora e a placa comprida do lado de dentro do

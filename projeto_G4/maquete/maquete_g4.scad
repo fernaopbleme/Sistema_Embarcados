@@ -685,3 +685,103 @@ module kit_paredes(L, tipos, p) {
 }
 if (part == "kit_paredes_internas") kit_paredes(L_INT, ["lisa","lisa","lisa","lisa","lisa","lisa","lisa","lisa"], 10);
 if (part == "kit_paredes_externas") kit_paredes(L_EXT, ["porta","janela","porta","janela","porta","janela","porta","janela"], 13);
+
+// =====================================================================
+//  DIAGRAMAS DE MONTAGEM (so para conferir): montado a esquerda,
+//  explodido a direita, setas vermelhas = sentido de encaixe
+// =====================================================================
+module seta(p, dir, len = 18) color("Red") translate(p)
+    rotate(dir == "-y" ? [90, 0, 0] : dir == "+y" ? [-90, 0, 0] : dir == "-z" ? [180, 0, 0] : [0, 0, 0]) {
+        cylinder(d = 1.6, h = len - 5); translate([0, 0, len - 5]) cylinder(d1 = 5, d2 = 0, h = 5);
+    }
+module parede_vis(w) color("Gainsboro") translate([-w/2, -WT, -HW + 30]) cube([w, WT, HW - 30]);
+module m3(p, rot = [-90, 0, 0], l = 10) color("Silver") translate(p) rotate(rot) {
+    cylinder(d = 5.5, h = 2.5); translate([0, 0, -l]) cylinder(d = 3, h = l);
+}
+
+// PIR: placa nos 2 pinos (M2 ou ponta amassada), capuz por pressao na lente
+module pir_placa(dy) translate([0, dy, 0]) {
+    difference() {
+        placa("ForestGreen", [-16, 19.1, -32], [32, 1.6, 24]);
+        for (sx = [-14, 14]) translate([sx, 18, -20]) rotate([-90, 0, 0]) cylinder(d = 2.2, h = 4);
+    }
+    color("White") translate([0, 20.7, -20]) rotate([-90, 0, 0]) { cylinder(d = 23, h = 4); translate([0, 0, 4]) sphere(d = 22); }
+    color("Black") translate([-8, 15.5, -31]) cube([16, 3.6, 4]);          // conector atras
+    color("Orange") for (sx = [-9, 9]) translate([sx, 13, -12]) rotate([-90, 0, 0]) cylinder(d = 5, h = 6);   // potenciometros atras
+}
+module mont_pir() {
+    parede_vis(60); color("SteelBlue") suporte_pir_inst(); pir_placa(0);
+    color("Orange", 0.6) translate([0, 20.7, -20]) rotate([-90, 0, 0]) capuz_pir();
+    translate([-75, 0, 0]) {
+        parede_vis(60); color("SteelBlue") suporte_pir_inst(); pir_placa(30);
+        for (sx = [-14, 14]) color("Silver") translate([sx, 62, -20]) rotate([90, 0, 0]) { cylinder(d = 3.8, h = 1.5); cylinder(d = 2, h = 8); }
+        color("Orange", 0.6) translate([0, 95, -20]) rotate([-90, 0, 0]) capuz_pir();
+        seta([0, 85, -2], "-y", 16); seta([-14, 52, -6], "-y", 16); seta([14, 52, -6], "-y", 16);
+    }
+}
+
+// Modulo (SW-420 / KY-038 / LM393): M3 no ressalto + abracadeira embaixo
+module modulo_placa(dy) translate([0, dy, 0]) {
+    difference() {
+        placa("RoyalBlue", [-7, 7.1, -50], [14, 1.6, 34]);
+        translate([0, 6, -20]) rotate([-90, 0, 0]) cylinder(d = 3.2, h = 4);
+    }
+    color("DeepSkyBlue") translate([-3, 8.7, -40]) cube([6, 4, 6]);            // potenciometro
+    for (i = [0:2]) color("Gold") translate([-2.8 + i*2.54, 7.6, -56]) cube([0.6, 0.6, 6]);
+}
+module mont_modulo() {
+    parede_vis(50); color("SteelBlue") suporte_modulo_inst(); modulo_placa(0);
+    m3([0, 8.7, -20]);
+    color("Black") difference() { translate([-14.5, -0.5, -29.6]) cube([29, 10.2, 3.2]); translate([-12.8, 0.6, -31]) cube([25.6, 8.2, 6]); }
+    translate([-65, 0, 0]) {
+        parede_vis(50); color("SteelBlue") suporte_modulo_inst(); modulo_placa(22);
+        m3([0, 45, -20]); seta([0, 42, -4], "-y", 14);
+        color("Black") translate([-14.5, 40, -29.6]) cube([29, 1.2, 3.2]);
+        seta([-8, 38, -36], "-y", 14);
+    }
+}
+
+// Tapete FSR: base aparafusada no piso, FSR no rebaixo, tampa solta por cima
+module mont_fsr() {
+    color("WhiteSmoke") translate([-40, -40, -3]) cube([170, 80, 3]);
+    color("SteelBlue") tapete_fsr_base();
+    color("Black") translate([0, 0, 4.3]) cylinder(d = 18.3, h = 0.4);
+    color("Black") translate([-3, -40, 4.3]) cube([6, 40, 0.4]);
+    color("LightSteelBlue") translate([0, 0, 2.6 + 4.6]) tapete_fsr_tampa();
+    translate([90, 0, 0]) {
+        color("SteelBlue") tapete_fsr_base();
+        for (sx = [-20, 20], sy = [-20, 20]) m3([sx, sy, 5], [0, 0, 0], 12);
+        color("Black") translate([0, 0, 22]) cylinder(d = 18.3, h = 0.4);
+        color("Black") translate([-3, -40, 22]) cube([6, 40, 0.4]);
+        color("LightSteelBlue", 0.85) translate([0, 0, 45]) tapete_fsr_tampa();
+        seta([0, 0, 40], "-z", 14); seta([0, 0, 19], "-z", 12); seta([-20, -20, 20], "-z", 10);
+    }
+}
+
+// Reed MC-38: sensor no berco do batente, ima na porta (fita dupla-face)
+module mont_reed() {
+    vis_porta();
+}
+
+// ESP32: placa com os pinos para baixo, antena sob a trava, USB sobre o apoio
+module esp_placa(dz) translate([0, 0, dz]) {
+    placa("DimGray", [-ESP_L/2, -14, ESP_H], [ESP_L, 28, ESP_T]);
+    color("Silver") translate([-ESP_L/2 + 1, -9, ESP_H + ESP_T]) cube([18, 18, 3]);
+    color("Silver") translate([ESP_L/2 - 6, -4, ESP_H + ESP_T]) cube([7, 8, 3]);
+    for (sy = [-12.7, 12.7], i = [0:18]) color("Gold") translate([-ESP_L/2 + 4 + i*2.54, sy, ESP_H - 8]) cube([0.6, 0.6, 8]);
+}
+module mont_esp32() {
+    color("WhiteSmoke") translate([-45, -25, -3]) cube([210, 50, 3]);
+    color("SteelBlue") berco_esp32(); esp_placa(0);
+    for (sx = [-20, 20]) m3([sx, 0, 3], [0, 0, 0], 6);
+    translate([105, 0, 0]) {
+        color("SteelBlue") berco_esp32(); esp_placa(30);
+        color("Red") translate([-ESP_L/2 - 2, 0, ESP_H + 31]) rotate([0, 135, 0]) { cylinder(d = 1.6, h = 22); translate([0, 0, 22]) cylinder(d1 = 5, d2 = 0, h = 5); }
+        seta([ESP_L/2 - 4, 0, ESP_H + 46], "-z", 16);
+    }
+}
+if (part == "mont_pir")    rotate([0, 0, 180]) mont_pir();
+if (part == "mont_modulo") rotate([0, 0, 180]) mont_modulo();
+if (part == "mont_fsr")    mont_fsr();
+if (part == "mont_reed")   mont_reed();
+if (part == "mont_esp32")  mont_esp32();
