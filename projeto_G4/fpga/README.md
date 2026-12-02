@@ -1,21 +1,35 @@
-# FPGA (Basys 3) — responsável: Pessoa A (com B e C nos módulos deles)
+# FPGA (Basys 3)
 
-Ordem dos fontes (um de cada vez). `src/atrasador.vhd` é a cópia do professor com o range de `cont` corrigido para simulação.
+**Projeto integrado:** topo `src/central_g4_top.vhd`, pinos `constraints/central_g4.xdc`.
+Explicação completa (diagrama, autores, chaves, LEDs, pinos): `docs/fpga_integracao.md`.
+Mudanças em relação aos arquivos da aula e da equipe: `docs/fpga_mudancas.md`.
 
-| # | Arquivo | Responsável | Status |
-|---|---|---|---|
-| 1 | src/mef_zona.vhd | A | feito, simulado |
-| 2 | sim/tb_mef_zona.vhd | A | feito, 16 casos passando |
-| 3 | src/unidade_controle.vhd (adaptada do professor) | A | feito, simulado (ver docs/fpga_mudancas.md) |
-| 4 | src/temporizador.vhd (atraso 0 a 120 s) | A | a fazer |
-| 5 | src/filtro_sensor.vhd | B | a fazer |
-| 6 | src/ultrassom.vhd | B | a fazer |
-| 7 | src/diagnostico_zona.vhd | B | a fazer |
-| 8 | src/injecao_falhas.vhd | A | a fazer |
-| 9 | src/saidas.vhd | B | a fazer |
-| 10 | src/display_alarme.vhd | C | a fazer |
-| 11 | src/interface_esp.vhd | C | a fazer |
-| 12 | src/supervisor_esp.vhd | C | a fazer |
-| 13 | bd/ + constraints/pinos.xdc | A | a fazer |
+| Pasta | Conteúdo |
+|---|---|
+| `src/` | fontes do projeto integrado (o que vai para o Vivado) |
+| `sim/` | `tb_central_g4` (sistema completo, 33 casos) e `tb_mef_zona` (24 casos) |
+| `constraints/` | `central_g4.xdc` (integrado) e `pinos_basys3_base.xdc` (do professor) |
+| `vivado/criar_projeto.tcl` | cria o projeto do Vivado apontando para estes arquivos |
+| `equipe/` | código de cada integrante, como foi entregue (avaliação individual) |
+| `base_professor/` | arquivos originais da aula (não editar) |
+| `referencia/` | primeira `mef_zona` no estilo da aula (estudo; fora do projeto) |
 
-`base_professor/` guarda os arquivos originais da aula (atrasador, temporizador, unidade_controle, Display, pinos.xdc). Não edite: copie para `src/` antes de adaptar.
+## Situação
+
+| Bloco | Status |
+|---|---|
+| Zonas 1 a 4 (`zona1..4`, `mef_zona`, `condiciona_sensor`, `ultrassom`) | integrado, simulado |
+| Central (`unidade_controle`, `temporizador`) | integrado, simulado |
+| `display_alarme` | integrado, simulado |
+| `interface_esp`, `supervisor_esp` | integrado, simulado com modelo da ESP32 |
+| `saidas`: buzzer | pronto |
+| `saidas`: estrobo e cerca | provisório: Leonardo e Rafael vão substituir |
+| Síntese no Vivado e teste na placa | a fazer no laboratório |
+
+## Como abrir no Vivado (2018.2)
+
+1. *Tools > Run Tcl Script...* e escolha `fpga/vivado/criar_projeto.tcl`.
+2. O projeto é criado em `vivado_central_g4/`, ao lado da pasta `projeto_G4`, fora do Git.
+3. *Run Synthesis > Run Implementation > Generate Bitstream > Open Hardware Manager > Program Device*.
+
+`src/atrasador.vhd` é o do professor com `cont` até 51 (no original, o simulador para com erro de limite).

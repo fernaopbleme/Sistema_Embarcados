@@ -52,3 +52,19 @@ Tabela de estados (G4):
 Verificação (GHDL, temporizador comportamental): 10 casos ok — arme recusado com zona não pronta,
 tempo de saída, armado, atraso contando, disparo após atraso, desarme, novo arme,
 desarme cancela atraso com 2 zonas, atraso zero arma direto, atraso zero dispara direto.
+
+## 4. Integração com o código da equipe (02/12)
+
+O código de cada integrante está intacto em `fpga/equipe/`. A versão integrada (`fpga/src`) muda só o
+necessário, sempre com `-- G4:` no código. O resumo de cada bloco está em `docs/fpga_integracao.md`.
+
+| Arquivo | Origem | Mudança | Por quê |
+|---|---|---|---|
+| `mef_zona.vhd` | Leonardo | nenhuma | segue o enunciado e passa nos 24 casos dele; substitui a primeira versão no estilo da aula (guardada em `fpga/referencia/`) |
+| `condiciona_sensor.vhd`, `tick_1ms.vhd` | Leonardo | nenhuma | usados pelas 4 zonas e pelo botão |
+| `zona1.vhd`, `zona3.vhd` | Leonardo | + entrada `pres`, + saídas `pronta` e `pres_ok` | laço de presença do RJ45 vira falha F; a central só arma com as zonas em repouso |
+| `zona2.vhd`, `zona4.vhd` | Rafael + Leonardo | novos, no molde da `zona1`/`zona3` | mesma MEF nas 4 zonas (veja a tabela em `fpga/equipe/README.md`), mantendo os tempos e polaridades dos sensores do Rafael |
+| `ultrassom.vhd` | Rafael | driver do HC-SR04 tirado da `mef_zona4`; constantes viraram generics | reuso na Z4 e teste com tempos menores |
+| `temporizador.vhd` | professor | 0 a 120 s em 3 chaves, saída `sem_atraso`, contagem regressiva num só clock | enunciado pede 0 a 120 s; o original estourava `timer2` e usava dois clocks no mesmo processo |
+| `display_alarme.vhd` | `Display` do Leonardo | 4 zonas em rodízio de 1 s (só as violadas, se houver), A/d/U da central | mostrar quais zonas foram violadas |
+| `interface_esp.vhd`, `supervisor_esp.vhd`, `saidas.vhd`, `central_g4_top.vhd` | novos | — | protocolo com a ESP32, watchdog, contramedidas e topo |

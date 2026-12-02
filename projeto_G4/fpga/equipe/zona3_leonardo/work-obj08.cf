@@ -1,0 +1,25 @@
+v 4
+file . "tb_top_zona3.vhd" "e1b428ef11d1889ba3b1ed853b1a8906b4ce2f27" "20261202141737.721":
+  entity tb_top_zona3 at 14( 892) + 0 on 25;
+  architecture sim of tb_top_zona3 at 20( 978) + 0 on 26;
+file . "tb_mef_zona.vhd" "e0146971f0149aa354873979e1aa767bd8cb8582" "20261202141737.720":
+  entity tb_mef_zona at 12( 694) + 0 on 23;
+  architecture sim of tb_mef_zona at 19( 804) + 0 on 24;
+file . "top_zona3.vhd" "3140e4ce00dfc7e4e91b700285bf25faa83f4e51" "20261202141737.719":
+  entity top_zona3 at 20( 1262) + 0 on 21;
+  architecture behavioral of top_zona3 at 61( 3263) + 0 on 22;
+file . "Display.vhd" "a8a59016018ce07e26e3db4040c8d0044e636fe2" "20261202141737.718":
+  entity display at 19( 1161) + 0 on 19;
+  architecture behavioral of display at 37( 1856) + 0 on 20;
+file . "zona3.vhd" "0ffda1f56eb7c181a4d6ee4e77e72121db6b1d6e" "20261202141737.717":
+  entity zona3 at 25( 1425) + 0 on 17;
+  architecture behavioral of zona3 at 64( 3658) + 0 on 18;
+file . "mef_zona.vhd" "ce6d2a7e24c7e75833b3ff0e94328d9df360d0ee" "20261202141737.717":
+  entity mef_zona at 40( 2364) + 0 on 15;
+  architecture behavioral of mef_zona at 63( 3700) + 0 on 16;
+file . "condiciona_sensor.vhd" "b37d8c0ca9bb88347a7092aca4a0979105294bc2" "20261202141737.640":
+  entity condiciona_sensor at 18( 1050) + 0 on 13;
+  architecture behavioral of condiciona_sensor at 36( 1867) + 0 on 14;
+file . "tick_1ms.vhd" "fdc54c1b3d2e7d1242801b856189475caacfa92b" "20261202141737.640":
+  entity tick_1ms at 13( 771) + 0 on 11;
+  architecture behavioral of tick_1ms at 23( 1030) + 0 on 12;

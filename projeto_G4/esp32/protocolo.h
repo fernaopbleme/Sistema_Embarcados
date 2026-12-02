@@ -52,7 +52,8 @@
 #define SENS_PRONTA    0x8
 
 // ---------- Tempos ----------
-#define ATRASO_PASSO_S        8     // valor de END_ATRASO x 8 s
+// valor de END_ATRASO (0..7) -> segundos
+static const int ATRASO_SEGUNDOS[8] = {0, 10, 20, 30, 45, 60, 90, 120};
 #define HEARTBEAT_MEIO_MS     250   // inverte o pino a cada 250 ms
 #define TIMEOUT_HANDSHAKE_US  2000
 #define TIMEOUT_COMANDO_MS    100
