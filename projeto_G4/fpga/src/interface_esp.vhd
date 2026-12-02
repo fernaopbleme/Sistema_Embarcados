@@ -1,7 +1,7 @@
 ----------------------------------------------------------------------------------
 -- Projeto Final de Sistemas Embarcados - Grupo G4
 -- Modulo:      interface_esp   (autor: Fernao, com Claude)
--- Protocolo:   docs/protocolo_fpga_esp.md (mesmos numeros de esp32/protocolo.h)
+-- Protocolo:   docs/protocolo_fpga_esp.md (mesmos numeros de esp32/alarme_g4/protocolo.h)
 --
 -- 1) MENSAGENS FPGA -> ESP32: 8 bits em 2 nibbles por DADOS[3:0].
 --    1o nibble = endereco (INICIO = 1), 2o nibble = valor (INICIO = 0).

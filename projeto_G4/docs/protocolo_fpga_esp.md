@@ -1,6 +1,6 @@
 # Protocolo FPGA ↔ ESP32 — G4
 
-Os dois lados usam estes números: o VHDL (`interface_esp`, `supervisor_esp`) e o firmware (`esp32/protocolo.h`).
+Os dois lados usam estes números: o VHDL (`interface_esp`, `supervisor_esp`) e o firmware (`esp32/alarme_g4/protocolo.h`).
 Mudou algo aqui? Mude nos dois lugares no mesmo commit.
 
 ## 1. Ideia geral
