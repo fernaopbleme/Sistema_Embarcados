@@ -293,19 +293,33 @@ module capuz_pir() difference() {          // capuz: encaixa por atrito sobre a 
     translate([0, 0, -1]) cylinder(d = 23.6, h = 26);
 }
 
-// HC-SR04: placa 45x20 desliza por cima entre dois trilhos
-module suporte_ultrassom_inst() difference() {
-    union() {
-        clip(56, 40);
-        for (s = [-1, 1]) scale([s, 1, 1]) {
-            translate([19.7, 3.1, -34]) cube([3.2, 3.1, 26]);      // espacador
-            translate([22.9, 3.1, -34]) cube([3.0, 6.4, 26]);      // trilho
-            translate([21.7, 8.0, -34]) cube([4.2, 1.5, 26]);      // aba
+// HC-SR04: placa 45x20 desliza por cima entre dois trilhos.
+// v2: canal fundo (a placa medida tem 3 mm com as soldas e CIs de tras) e o trilho so toca
+// 1 mm da borda por tras, para nao travar nos CIs perto das bordas. Atras da placa fica tudo livre.
+HC_W    = 45;     // largura da placa
+HC_T    = 3.0;    // espessura TOTAL: placa + soldas/CIs de tras (medida no paquimetro)
+HC_FOLGA= 0.6;    // folga do canal
+HC_AR   = 2.0;    // vao extra entre a parede do suporte e o fundo do canal
+HC_TRAS = 1.0;    // quanto o batente de tras entra na borda da placa
+HC_FRENTE = 0.8;  // quanto a aba da frente entra na borda (os "olhos" ficam a ~1 mm da borda)
+module suporte_ultrassom_inst() {
+    xb = HC_W/2 + 0.4;               // face interna do trilho (folga lateral 0,4)
+    yb = 3.2 + HC_AR;                // fundo do canal
+    yf = yb + HC_T + HC_FOLGA;       // frente do canal
+    difference() {
+        union() {
+            clip(56, 40);
+            for (s = [-1, 1]) scale([s, 1, 1]) {
+                translate([xb, 3.1, -34]) cube([3.0, yf + 1.5 - 3.1, 26]);                 // trilho
+                translate([HC_W/2 - HC_TRAS, 3.1, -34]) cube([xb - HC_W/2 + HC_TRAS + 0.01, yb - 3.1, 26]);       // batente de tras
+                translate([HC_W/2 - HC_FRENTE, yf, -34]) cube([xb - HC_W/2 + HC_FRENTE + 0.01, 1.5, 26]);       // aba da frente
+            }
+            translate([-xb - 3, 3.1, -36]) cube([2*xb + 6, yf + 1.5 - 3.1, 3.8]);         // prateleira
         }
-        translate([-25.9, 3.1, -36]) cube([51.8, 6.4, 3.8]);        // prateleira
+        translate([-8, 2.9, -37]) cube([16, yf - 2.9 + 1, 6]);                             // passagem dos pinos e do conector
     }
-    translate([-8, 2.9, -37]) cube([16, 10, 6]);                    // passagem dos pinos
 }
+HC_Y = 3.2 + HC_AR + HC_FOLGA/2;     // onde a placa fica (para as previas)
 
 // Barreira optica: laser KY-008 + modulo LDR, feixe paralelo a parede por dentro da porta
 BEAM_Y = 17; BEAM_Z = -65;           // feixe a 17 mm da parede e 35 mm acima do piso
@@ -577,9 +591,10 @@ module vis_sensores() {
     // HC-SR04 desce por cima entre os trilhos; pinos atravessam a prateleira
     translate([80, 0, 0]) {
         color("SteelBlue") suporte_ultrassom_inst();
-        placa("RoyalBlue", [-22.5, 6.3, -32.2], [45, 1.6, 20]);
-        for (sx = [-13.5, 13.5]) color("Silver") translate([sx, 7.9, -22.2]) rotate([-90, 0, 0]) cylinder(d = 16, h = 12);
-        for (i = [0:3]) color("Gold") translate([-3.8 + i*2.54, 7, -38]) cube([0.6, 0.6, 6]);
+        placa("RoyalBlue", [-22.5, HC_Y + HC_T - 1.6, -32.2], [45, 1.6, 20]);
+        for (cx = [-15, -4, 11]) color("Black") translate([cx, HC_Y, -28]) cube([5, HC_T - 1.6, 9]);   // CIs de tras
+        for (sx = [-13.5, 13.5]) color("Silver") translate([sx, HC_Y + HC_T, -22.2]) rotate([-90, 0, 0]) cylinder(d = 16, h = 12);
+        for (i = [0:3]) color("Gold") translate([-3.8 + i*2.54, HC_Y + 0.8, -38]) cube([0.6, 0.6, 6]);
     }
 
     // Modulo generico (som KY-038, vibracao SW-420, comparador do FSR): M3 em cima, abracadeira embaixo
@@ -635,13 +650,23 @@ module vis_ultrassom() {
     color("Gainsboro") translate([-45, -WT, -HW]) cube([90, WT, HW]);
     color("SteelBlue") suporte_ultrassom_inst();
     translate([0, 0, 40]) {
-        placa("RoyalBlue", [-22.5, 6.3, -32.2], [45, 1.6, 20]);
-        for (sx = [-13.5, 13.5]) color("Silver") translate([sx, 7.9, -22.2]) rotate([-90, 0, 0]) cylinder(d = 16, h = 12);
-        for (i = [0:3]) color("Gold") translate([-3.8 + i*2.54, 7, -38]) cube([0.6, 0.6, 6]);
+        placa("RoyalBlue", [-22.5, HC_Y + HC_T - 1.6, -32.2], [45, 1.6, 20]);
+        for (cx = [-15, -4, 11]) color("Black") translate([cx, HC_Y, -28]) cube([5, HC_T - 1.6, 9]);   // CIs de tras
+        for (sx = [-13.5, 13.5]) color("Silver") translate([sx, HC_Y + HC_T, -22.2]) rotate([-90, 0, 0]) cylinder(d = 16, h = 12);
+        for (i = [0:3]) color("Gold") translate([-3.8 + i*2.54, HC_Y + 0.8, -38]) cube([0.6, 0.6, 6]);
     }
     color("Red") translate([0, 30, 20]) rotate([180, 0, 0]) { cylinder(d = 2.5, h = 22); translate([0, 0, 22]) cylinder(d1 = 7, d2 = 0, h = 8); }
 }
 if (part == "vis_ultrassom") rotate([0, 0, 180]) vis_ultrassom();
+
+// corte visto de cima, na altura do meio da placa: canal, batentes e folgas
+if (part == "corte_ultrassom") {
+    color("SteelBlue") projection(cut = true) translate([0, 0, 22]) suporte_ultrassom_inst();
+    color("Gainsboro") translate([-30, -WT]) square([60, WT]);
+    color("RoyalBlue") translate([-22.5, HC_Y + HC_T - 1.6]) square([45, 1.6]);
+    for (cx = [-15, -4, 11]) color("Black") translate([cx, HC_Y]) square([5, HC_T - 1.6]);
+    for (sx = [-13.5, 13.5]) color("Silver") translate([sx - 8, HC_Y + HC_T]) square([16, 12]);
+}
 
 // =====================================================================
 //  KITS DE PAREDES EM PE (8 paredes por mesa, ligadas por pontes finas)
