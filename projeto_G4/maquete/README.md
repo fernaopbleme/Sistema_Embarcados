@@ -39,13 +39,14 @@ Os arquivos `parede_*.stl` avulsos continuam na pasta, para reimprimir uma pared
 | chave | 16 | PLA | 14 encaixes + 2 reservas |
 | pe | 54 | PLA | 10 por cômodo + 7 por módulo. Cole feltro ou EVA embaixo, pelo menos no Z1, para o SW-420 não disparar com batidas na mesa |
 | suporte_pir + capuz_pir | 1 + 1 | PLA | Z1 |
-| suporte_modulo | 2 | PLA | KY-038 (Z2) e LM393 do FSR (Z4) |
+| suporte_modulo | 3 | PLA | SW-420 (Z1), KY-038 (Z2) e LM393 do FSR (Z4) |
 | suporte_laser + suporte_ldr | 1 + 1 | PLA | Z3: laser KY-008 amarrado com abraçadeira; módulo LDR em pé, preso por M3, com tubo contra a luz ambiente |
 | suporte_ultrassom | 1 | PLA | Z4 – a placa desliza por cima entre os trilhos |
 | tapete_fsr_base + tapete_fsr_tampa | 1 + 1 | PLA | Z4 |
+| berco_esp32 | 1 | PLA | ESP32 com espaço próprio; 2 parafusos M3 na grade da `base_eletronica` |
 | suporte_estrobo | 1 | PLA | teste o calor do dissipador antes; PLA amolece perto de 60 °C |
 
-Os suportes de sensor já saem deitados, na orientação de impressão, e encaixam por cima de qualquer parede.
+Os suportes de sensor já saem na orientação de impressão e encaixam por cima de qualquer parede. **`suporte_laser`, `suporte_ldr`, `suporte_ultrassom` e `suporte_pir` precisam de suporte de impressão** (no Orca: só nessas peças, tipo árvore, "somente na mesa"): têm partes em balanço (prateleira e guia do laser, tubo do LDR, prateleira e trilhos do ultrassom, pinos do PIR). As demais peças imprimem sem suporte.
 
 ## 3. Ferragens
 
@@ -97,6 +98,27 @@ O orçamento está no limite. Se faltar pino, serialize o barramento DADOS.
 7. A Basys 3 vai na `bandeja_basys`. Para levá-la ao laboratório, solte os 4 cabos Pmod e o USB e tire a bandeja inteira.
 
 **Para remover uma zona:** desarme, isole a zona, desligue o RJ45 no hub, tire as 2 chaves e levante o cômodo. Ao reconectar, rode o diagnóstico.
+
+## 5.1 Como montar cada sensor no suporte
+
+Prévias: `previa_sensores.png` (todos), `previa_ultrassom.png` (ultrassom de perto) e
+`previa_barreira_placas.png` (laser + LDR na parede da porta).
+
+**Todos os suportes (o clipe).** A peça sai deitada da impressora. Em pé, a parte de cima é uma "ponte"
+que apoia no topo da parede, a aba curta fica do lado de fora e a placa comprida do lado de dentro do
+cômodo. Ela desce por cima de qualquer parede e não precisa de cola.
+
+| Sensor | Suporte | Como montar |
+|---|---|---|
+| PIR HC-SR501 (Z1) | `suporte_pir` + `capuz_pir` | A placa vai na frente dos 2 pinos, com a lente para o cômodo. Os furos da placa (a 28 mm) entram nos pinos: use parafuso M2 ou aqueça a ponta do pino com o ferro e amasse. Jumpers e potenciômetros ficam para trás, no espaço de 16 mm. O capuz entra por pressão na lente e estreita o campo de visão para não pegar o cômodo vizinho. |
+| Ultrassom HC-SR04 (Z4) | `suporte_ultrassom` | Segure a placa com os "olhos" para o cômodo e os 4 pinos para baixo. Desça por cima, entre os dois trilhos, até apoiar na prateleira. Os pinos passam pelo rasgo da prateleira e os jumpers se ligam por baixo. Não precisa de parafuso. |
+| Vibração SW-420 (Z1), som KY-038 (Z2), comparador LM393 do FSR (Z4) | `suporte_modulo` (um para cada) | Parafuso M3 pelo furo da placa no ressalto do suporte (o parafuso abre a rosca no plástico). A placa fica pendurada, com os pinos para baixo e o potenciômetro para o cômodo. Uma abraçadeira passa pelos 2 rasgos de baixo e prende a placa. |
+| Laser KY-008 (Z3) | `suporte_laser` | A placa deita na cavidade da prateleira, com a cabeça do laser no furo. A abraçadeira passa pelos 2 rasgos. Vai de um lado da porta. |
+| Módulo LDR (Z3) | `suporte_ldr` | A placa fica em pé, encostada na aleta, com o LDR para o lado do laser e os pinos para cima. Um M3 no rasgo vertical permite subir ou descer 2,5 mm até o feixe cair no tubo. Vai do outro lado da porta. |
+| FSR402 (Z4) | `tapete_fsr_base` + `tapete_fsr_tampa` | Prenda a base no piso com 4 M3 (cabeça no rebaixo). O disco do FSR assenta no rebaixo central e o rabicho sai pelo canal. A tampa entra nos 4 pinos e fica solta, apoiada no FSR: quem pisa aperta o sensor. |
+| Toque TTP223 (Z3) | `porta` | Lado "TOUCH" encostado no fundo da cavidade atrás do círculo. Cola quente só nas bordas. |
+| Reed MC-38 (Z2) | `porta` + parede | Sensor no batente e ímã na porta, lado a lado, com fita dupla-face de espuma. |
+| ESP32 | `berco_esp32` | Aparafuse o berço com 2 M3 na grade da `base_eletronica`. Ligue os jumpers nos pinos **antes**. A ponta da antena entra sob a trava, e a ponta do USB desce sobre o apoio (um pingo de cola quente segura). Os fios saem pelas laterais abertas. Meça a placa e ajuste `ESP_L` se não for o DevKit de 55 mm. |
 
 ## 6. Medidas para conferir com paquímetro
 

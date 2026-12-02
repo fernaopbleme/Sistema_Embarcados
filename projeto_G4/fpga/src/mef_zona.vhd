@@ -1,204 +1,177 @@
 ----------------------------------------------------------------------------------
--- Universidade Presbiteriana Mackenzie - Sistemas Embarcados
--- Projeto Final - Central de alarme de 4 zonas - Grupo G4
+-- Projeto Final de Sistemas Embarcados - Grupo G4
+-- Modulo:      mef_zona
+-- Descricao:   MEF generica de uma zona com 2 sensores (slides 11 a 15 do
+--              enunciado). No enunciado o exemplo usa R e U; aqui R -> A e
+--              U -> B. O MESMO arquivo serve para todas as zonas do G4:
+--                Zona 1: A = PIR (HC-SR501, "P")   B = vibracao (SW-420, "V")
+--                Zona 3: A = toque (TTP223, "C")   B = barreira optica ("O")
 --
--- Modulo     : mef_zona - Maquina de estados de UMA zona (2 sensores)
--- Responsavel: Pessoa A (FPGA / MEFs)
--- Uso        : 4 instancias no Block Design (Z1, Z2, Z3 e Z4)
+-- Estados (ea = estado atual, codificado como no projeto do professor):
+--   "000" ISOLADA    AL=0 DEG=1   zona isolada (EN = 0)
+--   "001" MONITORA   AL=0 DEG=F   central desarmada; faz o diagnostico
+--   "010" VIGIA      AL=0 DEG=F   zona armada, aguardando evidencia
+--   "011" CONFIRMA   AL=1 DEG=0   1 sensor disparou; conta t ate Tcorr
+--   "100" AL_NORMAL  AL=1 DEG=0   AB = 11 dentro do prazo (confirmado)
+--   "101" AL_DEG     AL=1 DEG=1   sem confirmacao ate Tcorr, ou F = 1
 --
--- Segue o mesmo esquema da unidade_controle vista em aula:
---   clk1 -> amostra as entradas
---   clk2 -> calcula o proximo estado (ea)
---   clk3 -> atualiza as saidas (MEF de Moore)
--- Os tres clocks vem do atrasador (clk1, clk2 e clk3 a 125 kHz, periodo de 8 us).
+-- Regras:
+--   * EN = 0 leva a ISOLADA de qualquer estado (prioridade maxima).
+--   * ISOLADA -> MONITORA quando EN = 1 e a central esta desarmada.
+--     Ao entrar em MONITORA reinicia o diagnostico (G_DIAG_MS), que cobre o
+--     tempo de estabilizacao dos sensores (PIR ~30 a 60 s; TTP223 ~0,5 s).
+--   * MONITORA -> VIGIA: arme aceito, diagnostico concluido e A = B = 0.
+--   * VIGIA: AB = 01/10 -> CONFIRMA (t = 0); AB = 11 -> AL_NORMAL;
+--            F = 1 e alguma evidencia -> AL_DEG (sem espera).
+--   * CONFIRMA: AB = 11 com t <= Tcorr -> AL_NORMAL (11 tem prioridade no
+--            limite); t >= Tcorr sem 11 -> AL_DEG. 01 -> 10 -> 00 NAO
+--            reinicia t. F = 1 -> AL_DEG.
+--   * AL_NORMAL: F = 1 -> AL_DEG.
+--   * Desarme (armar = 0) em qualquer estado armado -> MONITORA. AL fica
+--     retido ate o desarme.
+--   * DEG tardio fica retido (deg_ret) ate reconhecimento (ack) com teste
+--     valido: central desarmada, diagnostico OK, A = B = 0 e F = 0.
+--     Decisao do grupo: o DEG retido aparece na saida em todos os estados.
 --
--- Estados (tabelas de transicao do PDF do projeto):
---   000 ISOLADA   : zona desligada pela chave EN          AL=0 DEG=1
---   001 MONITORA  : central desarmada, so diagnostico      AL=0 DEG=F
---   010 VIGIA     : central armada, sensores em repouso    AL=0 DEG=F
---   011 CONFIRMA  : 1 sensor disparou, espera o 2o (Tcorr) AL=1 DEG=0
---   100 AL_NORMAL : os 2 sensores confirmaram              AL=1 DEG=0
---   101 AL_DEG    : sem confirmacao ate Tcorr, ou falha    AL=1 DEG=1
---   110 e 111     : estados invalidos -> voltam para 000
+-- Tempos em ms, contados no pulso tick_ms (1 ms com tick_1ms padrao).
+-- Portas so std_logic / std_logic_vector para permitir "Add Module" no
+-- Block Design, igual aos modulos do professor.
 ----------------------------------------------------------------------------------
-
 library IEEE;
 use IEEE.STD_LOGIC_1164.ALL;
 use IEEE.NUMERIC_STD.ALL;
 
 entity mef_zona is
-    Generic ( TCORR : integer := 12500 );  -- janela de confirmacao em ciclos de clk2
-                                           -- 12500 x 8 us = 0,1 s (valor do PDF)
-    Port ( clk1, clk2, clk3 : in STD_LOGIC;  -- clocks defasados do atrasador
-           s1        : in STD_LOGIC;  -- sensor 1 ja filtrado (R da tabela do PDF)
-           s2        : in STD_LOGIC;  -- sensor 2 ja filtrado (U da tabela do PDF)
-           f         : in STD_LOGIC;  -- falha diagnosticada (cabo, sem eco, travado)
-           en        : in STD_LOGIC;  -- 1 = zona habilitada, 0 = isolada (chave SW)
-           armada    : in STD_LOGIC;  -- 1 = central armada (vem da unidade_controle)
-           reconhece : in STD_LOGIC;  -- botao que reconhece o DEG retido (BTNU)
-           al        : out STD_LOGIC; -- alarme da zona
-           deg       : out STD_LOGIC; -- zona degradada
-           pronta    : out STD_LOGIC; -- 1 = zona em repouso, a central pode armar
-           eao       : out STD_LOGIC_VECTOR (2 downto 0)); -- estado atual (LEDs/ESP/ILA)
+    Generic ( G_DIAG_MS : natural := 30_000 );            -- diagnostico / aquecimento
+    Port ( clk      : in  STD_LOGIC;
+           rst      : in  STD_LOGIC;
+           tick_ms  : in  STD_LOGIC;
+           en       : in  STD_LOGIC;                      -- 1 = zona habilitada
+           seg      : in  STD_LOGIC;                      -- 1 = central armada (como 'seg' do professor)
+           sa       : in  STD_LOGIC;                      -- sensor A qualificado
+           sb       : in  STD_LOGIC;                      -- sensor B qualificado
+           f        : in  STD_LOGIC;                      -- falha diagnosticada
+           ack      : in  STD_LOGIC;                      -- pulso de reconhecimento do DEG
+           tcorr_ms : in  STD_LOGIC_VECTOR(13 downto 0);  -- Tcorr em ms (0 a 16383)
+           al       : out STD_LOGIC;                      -- AL_Z (alarme da zona)
+           deg      : out STD_LOGIC;                      -- DEG_Z (degradacao)
+           armada   : out STD_LOGIC;                      -- zona em VIGIA/CONFIRMA/AL_*
+           diag_ok  : out STD_LOGIC;                      -- diagnostico concluido
+           eao      : out STD_LOGIC_VECTOR(2 downto 0) ); -- estado atual (debug/display)
 end mef_zona;
 
 architecture Behavioral of mef_zona is
+    constant ISOLADA   : std_logic_vector(2 downto 0) := "000";
+    constant MONITORA  : std_logic_vector(2 downto 0) := "001";
+    constant VIGIA     : std_logic_vector(2 downto 0) := "010";
+    constant CONFIRMA  : std_logic_vector(2 downto 0) := "011";
+    constant AL_NORMAL : std_logic_vector(2 downto 0) := "100";
+    constant AL_DEG    : std_logic_vector(2 downto 0) := "101";
 
-signal ea : std_logic_vector(2 downto 0) := "000";           -- estado atual
-signal s1i, s2i, fi, eni, armi, reci : std_logic := '0';      -- entradas amostradas
-signal t : integer range 0 to TCORR := 0;                     -- contador da janela Tcorr
-signal deg_ret : std_logic := '0';                            -- DEG retido ate reconhecer
-
+    signal ea       : std_logic_vector(2 downto 0) := ISOLADA;
+    signal t        : unsigned(13 downto 0) := (others => '0');   -- tempo em CONFIRMA (ms)
+    signal cont_dg  : integer range 0 to G_DIAG_MS := 0;           -- tempo de diagnostico
+    signal diag_i   : std_logic;
+    signal deg_ret  : std_logic := '0';
+    signal evid     : std_logic;
 begin
 
--- Processo 1 (clk1): amostra as entradas
--- Assim a MEF so enxerga valores estaveis no momento da transicao (clk2).
-process(clk1)
+diag_i <= '1' when cont_dg >= G_DIAG_MS else '0';
+evid   <= sa or sb;
+
+process(clk)
 begin
-   if rising_edge(clk1) then
-      s1i  <= s1;
-      s2i  <= s2;
-      fi   <= f;
-      eni  <= en;
-      armi <= armada;
-      reci <= reconhece;
-   end if;
+    if rising_edge(clk) then
+        if rst = '1' then
+            ea      <= ISOLADA;
+            t       <= (others => '0');
+            cont_dg <= 0;
+            deg_ret <= '0';
+        elsif en = '0' then
+            -- isolamento de teste tem prioridade sobre tudo
+            ea      <= ISOLADA;
+            cont_dg <= 0;
+        else
+            case ea is
+                when ISOLADA =>
+                    cont_dg <= 0;
+                    if seg = '0' then
+                        ea <= MONITORA;               -- inicia o diagnostico
+                    end if;
+
+                when MONITORA =>
+                    if tick_ms = '1' and cont_dg < G_DIAG_MS then
+                        cont_dg <= cont_dg + 1;
+                    end if;
+                    if seg = '1' and diag_i = '1' and sa = '0' and sb = '0' then
+                        ea <= VIGIA;                  -- arme aceito
+                    end if;
+                    -- reconhecimento do DEG retido com teste valido
+                    if ack = '1' and diag_i = '1' and sa = '0' and sb = '0' and f = '0' then
+                        deg_ret <= '0';
+                    end if;
+
+                when VIGIA =>
+                    if seg = '0' then
+                        ea <= MONITORA;
+                    elsif f = '1' and evid = '1' then
+                        ea <= AL_DEG;                 -- falha: sem espera
+                    elsif sa = '1' and sb = '1' then
+                        ea <= AL_NORMAL;
+                    elsif evid = '1' then
+                        ea <= CONFIRMA;
+                        t  <= (others => '0');        -- inicia t = 0
+                    end if;
+
+                when CONFIRMA =>
+                    if seg = '0' then
+                        ea <= MONITORA;
+                    elsif f = '1' then
+                        ea <= AL_DEG;                 -- F = 1 com AL retido
+                    elsif sa = '1' and sb = '1' then
+                        ea <= AL_NORMAL;              -- 11 tem prioridade no limite
+                    elsif t >= unsigned(tcorr_ms) then
+                        ea <= AL_DEG;
+                    elsif tick_ms = '1' then
+                        t <= t + 1;                   -- 01, 10 ou 00 nao reiniciam t
+                    end if;
+
+                when AL_NORMAL =>
+                    if seg = '0' then
+                        ea <= MONITORA;
+                    elsif f = '1' then
+                        ea <= AL_DEG;
+                    end if;
+
+                when AL_DEG =>
+                    deg_ret <= '1';                   -- DEG fica retido
+                    if seg = '0' then
+                        ea <= MONITORA;
+                    end if;
+
+                when others =>                        -- codigos 110 e 111: estado seguro
+                    ea <= ISOLADA;
+            end case;
+        end if;
+    end if;
 end process;
 
--- Processo 2 (clk2): proximo estado, contador Tcorr e DEG retido
-process(clk2)
-begin
-   if rising_edge(clk2) then
+-- saidas (Moore)
+with ea select
+    al <= '1' when CONFIRMA | AL_NORMAL | AL_DEG,
+          '0' when others;
 
-   -- estados invalidos voltam para o inicio (auto-recuperacao, como no defasador)
-   if (ea="110" or ea="111") then
-      ea <= "000";
-   end if;
+with ea select
+    deg <= '1'                          when ISOLADA | AL_DEG,
+           f or deg_ret                 when MONITORA | VIGIA,
+           deg_ret                      when CONFIRMA | AL_NORMAL,
+           '1'                          when others;
 
-   -- ISOLADA: so volta a monitorar com a central desarmada
-   if (ea="000") then
-      if (armi='0') then
-         ea <= "001";
-      end if;
-   end if;
+with ea select
+    armada <= '1' when VIGIA | CONFIRMA | AL_NORMAL | AL_DEG,
+              '0' when others;
 
-   -- MONITORA: vai para VIGIA quando a central arma e a zona esta em repouso
-   if (ea="001") then
-      if (armi='1' and fi='0' and s1i='0' and s2i='0' and deg_ret='0') then
-         ea <= "010";
-      end if;
-   end if;
-
-   -- VIGIA: primeira evidencia decide o caminho
-   if (ea="010") then
-      if (armi='0') then
-         ea <= "001";                          -- desarme
-      elsif (fi='1' and (s1i='1' or s2i='1')) then
-         ea <= "101";                          -- falha + evidencia: AL_DEG sem esperar
-      elsif (s1i='1' and s2i='1') then
-         ea <= "100";                          -- RU = 11: confirmado na hora
-      elsif (s1i='1' or s2i='1') then
-         ea <= "011";                          -- RU = 01 ou 10: abre a janela
-         t <= 0;
-      end if;
-   end if;
-
-   -- CONFIRMA: espera o segundo sensor ate Tcorr
-   -- 01 -> 10 ou volta a 00 NAO reiniciam t (t so zera ao entrar aqui)
-   if (ea="011") then
-      if (armi='0') then
-         ea <= "001";                          -- desarme
-      elsif (fi='1') then
-         ea <= "101";                          -- falha diagnosticada nao espera
-      elsif (s1i='1' and s2i='1') then
-         ea <= "100";                          -- RU = 11 no prazo (prioridade no limite)
-      elsif (t >= TCORR) then
-         ea <= "101";                          -- prazo vencido sem confirmacao
-      else
-         t <= t + 1;
-      end if;
-   end if;
-
-   -- AL_NORMAL: alarme retido ate o desarme
-   if (ea="100") then
-      if (armi='0') then
-         ea <= "001";
-      elsif (fi='1') then
-         ea <= "101";                          -- AL retido + falha -> AL_DEG
-      end if;
-   end if;
-
-   -- AL_DEG: alarme retido ate o desarme; o DEG continua retido depois
-   if (ea="101") then
-      deg_ret <= '1';
-      if (armi='0') then
-         ea <= "001";
-      end if;
-   end if;
-
-   -- DEG retido so sai com reconhecimento e teste valido (desarmada, sem falha, em repouso)
-   if (ea="001" and reci='1' and fi='0' and s1i='0' and s2i='0') then
-      deg_ret <= '0';
-   end if;
-
-   -- EN = 0 vale em qualquer estado (fica por ultimo para ter prioridade)
-   if (eni='0') then
-      ea <= "000";
-   end if;
-
-   end if;
-end process;
-
--- Processo 3 (clk3): saidas da MEF de Moore
-process(clk3)
-begin
-   if rising_edge(clk3) then
-
-   if (ea="000") then          -- ISOLADA
-      al <= '0';
-      deg <= '1';
-      pronta <= '1';           -- zona isolada nao impede o arme
-   end if;
-
-   if (ea="001") then          -- MONITORA
-      al <= '0';
-      deg <= fi or deg_ret;
-      pronta <= not(fi) and not(s1i) and not(s2i) and not(deg_ret);
-   end if;
-
-   if (ea="010") then          -- VIGIA
-      al <= '0';
-      deg <= fi;
-      pronta <= '1';
-   end if;
-
-   if (ea="011") then          -- CONFIRMA
-      al <= '1';
-      deg <= '0';
-      pronta <= '0';
-   end if;
-
-   if (ea="100") then          -- AL_NORMAL
-      al <= '1';
-      deg <= '0';
-      pronta <= '0';
-   end if;
-
-   if (ea="101") then          -- AL_DEG
-      al <= '1';
-      deg <= '1';
-      pronta <= '0';
-   end if;
-
-   if (ea="110" or ea="111") then
-      al <= '0';
-      deg <= '0';
-      pronta <= '0';
-   end if;
-
-   end if;
-end process;
-
-eao <= ea;
+diag_ok <= diag_i;
+eao     <= ea;
 
 end Behavioral;

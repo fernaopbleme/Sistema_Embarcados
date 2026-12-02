@@ -1,6 +1,6 @@
 # Protocolo FPGA ↔ ESP32 — G4
 
-Os dois lados usam estes números: o VHDL (`interface_esp`, `supervisor_esp`) e o firmware (`esp32/protocolo.h`).
+Os dois lados usam estes números: o VHDL (`interface_esp`, `supervisor_esp`) e o firmware (`esp32/alarme_g4/protocolo.h`).
 Mudou algo aqui? Mude nos dois lugares no mesmo commit.
 
 ## 1. Ideia geral
@@ -58,7 +58,7 @@ GPIOs evitados na ESP32: 0, 2, 5, 12 e 15 (pinos de boot), 6 a 11 (memória flas
 | 0x0 | CENTRAL | 0 DESARMADO, 1 TEMPO_SAIDA, 2 ARMADO, 3 ATRASO, 4 ALARME |
 | 0x1–0x4 | ZONA_1..4 | bit3 = F (falha); bits 2..0 = estado da `mef_zona` (tabela 3.2) |
 | 0x5–0x8 | SENSORES_1..4 | bit0 = s1, bit1 = s2, bit2 = presença ok, bit3 = pronta |
-| 0x9 | ATRASO | atraso configurado em passos de 8 s (0 a 15 → 0 a 120 s) |
+| 0x9 | ATRASO | índice do atraso nas chaves SW15..SW13 (0 a 7 → 0, 10, 20, 30, 45, 60, 90, 120 s) |
 | 0xA | WATCHDOG | quantas vezes o FPGA reiniciou a ESP (0 a 15, para em 15) |
 | 0xB–0xE | reservado | — |
 | 0xF | VARREDURA | fim de uma varredura completa; valor = contador 0–15 |

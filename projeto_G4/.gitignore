@@ -21,6 +21,7 @@ work/
 *.fst
 *.vcd
 *.ghw
+*.cf
 
 # Segredos (senhas de Wi-Fi, chaves do MQTT e do Supabase)
 secrets.h
