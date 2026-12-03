@@ -7,7 +7,7 @@ Mudanças em relação aos arquivos da aula e da equipe: `docs/fpga_mudancas.md`
 | Pasta | Conteúdo |
 |---|---|
 | `src/` | fontes do projeto integrado (o que vai para o Vivado) |
-| `sim/` | `tb_central_g4` (sistema completo, 33 casos) e `tb_mef_zona` (24 casos) |
+| `sim/` | `tb_central_g4` (sistema completo, 46 casos) e `tb_mef_zona` (24 casos) |
 | `constraints/` | `central_g4.xdc` (integrado) e `pinos_basys3_base.xdc` (do professor) |
 | `vivado/criar_projeto.tcl` | cria o projeto do Vivado apontando para estes arquivos |
 | `equipe/` | código de cada integrante, como foi entregue (avaliação individual) |

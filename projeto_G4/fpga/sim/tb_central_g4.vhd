@@ -25,7 +25,7 @@ architecture sim of tb_central_g4 is
     signal z4_trig, buzzer, estrobo_en, cerca_en : std_logic;
     signal esp_dados : std_logic_vector(3 downto 0);
     signal esp_req, esp_inicio, esp_modo_deg, esp_cmd_ack, esp_cmd_ok, esp_reset : std_logic;
-    signal esp_ack, esp_arm_req, esp_disarm_req, esp_rec_req, esp_heartbeat : std_logic := '0';
+    signal esp_ack, esp_arm_req, esp_disarm_req, esp_rec_req, esp_ext_req, esp_heartbeat : std_logic := '0';
 
     -- memoria do modelo da ESP: ultimo valor recebido em cada endereco
     type t_mem is array (0 to 15) of std_logic_vector(3 downto 0);
@@ -47,7 +47,7 @@ begin
                    z3_toq, z3_opt, z3_pres, z4_fsr, z4_echo, z4_pres, z4_trig,
                    buzzer, estrobo_en, cerca_en,
                    esp_dados, esp_req, esp_inicio, esp_modo_deg, esp_cmd_ack, esp_cmd_ok,
-                   esp_ack, esp_arm_req, esp_disarm_req, esp_rec_req, esp_heartbeat, esp_reset );
+                   esp_ack, esp_arm_req, esp_disarm_req, esp_rec_req, esp_ext_req, esp_heartbeat, esp_reset );
 
     -- modelo da ESP32: recebe as mensagens (handshake de 4 fases)
     esp_rx: process
@@ -100,6 +100,16 @@ begin
             wait until esp_cmd_ack = '1' for 50 us;
             ok := esp_cmd_ok;
             linha <= '0';
+            wait until esp_cmd_ack = '0' for 50 us;
+            wait for 1 us;
+        end procedure;
+        -- comando de 4 bits {EXT, REC, DISARM, ARM}: sobe as linhas juntas (como a ESP faz)
+        procedure codigo(c : std_logic_vector(3 downto 0); ok : out std_logic) is
+        begin
+            esp_ext_req <= c(3); esp_rec_req <= c(2); esp_disarm_req <= c(1); esp_arm_req <= c(0);
+            wait until esp_cmd_ack = '1' for 50 us;
+            ok := esp_cmd_ok;
+            esp_ext_req <= '0'; esp_rec_req <= '0'; esp_disarm_req <= '0'; esp_arm_req <= '0';
             wait until esp_cmd_ack = '0' for 50 us;
             wait for 1 us;
         end procedure;
@@ -211,6 +221,38 @@ begin
         confere("ESP voltou e recebeu varredura: modo degradado desligou", esp_modo_deg = '0');
         espera_msg(10, "0001", 2 ms, bom);
         confere("ESP recebeu contador de resets = 1", bom);
+
+        ---------------------------------------------------------- 8. comandos novos (IA e voz)
+        codigo("1100", ok);                  -- ISOLAR zona 1
+        confere("ISOLAR zona 1 aceito", ok = '1');
+        espera_msg(1, "0000", 1 ms, bom);
+        confere("ESP recebeu zona 1 = ISOLADA", bom);
+        confere("zona isolada continua pronta (LD8)", led(8) = '1');
+        sw(15 downto 13) <= "001";           -- atraso 10 "s"
+        comando(esp_arm_req, ok);
+        confere("arma com a zona 1 isolada", ok = '1');
+        espera_msg(0, "0010", 1 ms, bom);
+        wait for 20 us;
+        confere("central ARMADO", bom);
+        z1_pir <= '1'; z1_vib <= '1'; wait for 50 us; z1_pir <= '0'; z1_vib <= '0';
+        wait for 20 us;
+        confere("zona 1 isolada: PIR + vibracao nao geram AL (LD0) nem atraso", led(0) = '0' and mem(0) = "0010");
+        codigo("0111", ok);                  -- DISPARAR (IA)
+        confere("DISPARAR aceito com a central armada", ok = '1');
+        wait for 20 us;
+        confere("DISPARAR: ALARME na hora, sem atraso (LD13 e buzzer)", led(13) = '1' and buzzer = '1');
+        comando(esp_disarm_req, ok);
+        espera_msg(0, "0000", 1 ms, bom);
+        wait for 10 us;
+        confere("desarme depois do DISPARAR", bom and led(13) = '0');
+        codigo("0111", ok);
+        confere("DISPARAR recusado com a central desarmada", ok = '0');
+        codigo("0011", ok);
+        confere("codigo invalido (ARM + DISARM juntos) recusado", ok = '0');
+        codigo("1000", ok);                  -- REATIVAR zona 1
+        confere("REATIVAR zona 1 aceito", ok = '1');
+        espera_msg(1, "0001", 1 ms, bom);
+        confere("ESP recebeu zona 1 = MONITORA de novo", bom);
 
         report "FIM: " & integer'image(erros) & " erro(s), " & integer'image(n_msg) & " mensagens recebidas pela ESP";
         fim <= true;

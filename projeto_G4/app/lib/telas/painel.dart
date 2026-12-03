@@ -1,12 +1,15 @@
 // painel.dart — G4
-// Estado da central e das 4 zonas em tempo real (tabela estado_atual) e botões de comando.
+// Estado da central e das 4 zonas em tempo real (tabela estado_atual), botões de comando,
+// comando por voz e a chave da IA de risco.
 // Um comando vira uma linha em "comandos"; o backend leva até a central e grava a resposta.
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../estados.dart';
+import '../voz.dart';
 
 class TelaPainel extends StatefulWidget {
   const TelaPainel({super.key});
@@ -19,13 +22,33 @@ class _TelaPainelState extends State<TelaPainel> {
   final _db = Supabase.instance.client;
   late final Stream<List<Map<String, dynamic>>> _estado =
       _db.from('estado_atual').stream(primaryKey: ['chave']);
+  late final Stream<List<Map<String, dynamic>>> _ia = _db.from('ia_config').stream(primaryKey: ['id']);
+  final _gravador = Gravador();
   bool _enviando = false;
+  bool _ouvindo = false;
+  bool _pensando = false;
 
-  Future<void> _comando(String cmd) async {
+  @override
+  void dispose() {
+    _gravador.dispose();
+    super.dispose();
+  }
+
+  Future<void> _comando(String cmd, {int? zona, String origem = 'app', String? detalhe}) async {
     final aviso = ScaffoldMessenger.of(context);
+    final nome = descreverComando(cmd, zona);
     setState(() => _enviando = true);
     try {
-      final linha = await _db.from('comandos').insert({'cmd': cmd}).select('id').single();
+      final linha = await _db
+          .from('comandos')
+          .insert({
+            'cmd': cmd,
+            'origem': origem,
+            if (zona != null) 'zona': zona,
+            if (detalhe != null) 'detalhe': detalhe,
+          })
+          .select('id')
+          .single();
       final id = linha['id'] as String;
       // Espera a resposta da central aparecer na própria linha do comando.
       final resposta = await _db
@@ -38,7 +61,7 @@ class _TelaPainelState extends State<TelaPainel> {
       final ok = resposta!['ok'] == true;
       aviso.showSnackBar(SnackBar(
         backgroundColor: ok ? Colors.green : Colors.red,
-        content: Text(ok ? '$cmd aceito' : '$cmd recusado: ${resposta['motivo'] ?? ''}'),
+        content: Text(ok ? '$nome: aceito' : '$nome: recusado (${resposta['motivo'] ?? ''})'),
       ));
     } on TimeoutException {
       aviso.showSnackBar(const SnackBar(
@@ -50,6 +73,92 @@ class _TelaPainelState extends State<TelaPainel> {
     }
   }
 
+  // ------------------------------------------------------------------ voz
+  Future<void> _microfone() async {
+    final aviso = ScaffoldMessenger.of(context);
+    if (!_ouvindo) {
+      final ok = await _gravador.comecar(aoEstourar: () {
+        if (_ouvindo) _microfone();                  // passou de 8 s: para sozinho
+      });
+      if (!ok) {
+        aviso.showSnackBar(const SnackBar(content: Text('Sem permissão para usar o microfone.')));
+        return;
+      }
+      setState(() => _ouvindo = true);
+      return;
+    }
+    final audio = await _gravador.parar();
+    setState(() => _ouvindo = false);
+    if (audio.length < 16000) {                      // menos de meio segundo de fala
+      aviso.showSnackBar(const SnackBar(content: Text('Não ouvi nada. Toque, fale e toque de novo.')));
+      return;
+    }
+    await _interpretar({'audio_base64': base64Encode(audio), 'mime': 'audio/wav'});
+  }
+
+  Future<void> _digitar() async {
+    final campo = TextEditingController();
+    final texto = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Comando por texto'),
+        content: TextField(
+          controller: campo,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: 'ex.: desligar a zona 1'),
+          onSubmitted: (t) => Navigator.pop(c, t),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(c, campo.text), child: const Text('Enviar')),
+        ],
+      ),
+    );
+    if (texto != null && texto.trim().isNotEmpty) await _interpretar({'texto': texto.trim()});
+  }
+
+  /// Manda a fala (ou o texto) para a IA, mostra o que ela entendeu e só executa com o OK do morador.
+  Future<void> _interpretar(Map<String, dynamic> corpo) async {
+    final aviso = ScaffoldMessenger.of(context);
+    setState(() => _pensando = true);
+    Map<String, dynamic> r;
+    try {
+      final resp = await _db.functions.invoke('voz-comando', body: corpo);
+      r = Map<String, dynamic>.from(resp.data as Map);
+    } on FunctionException catch (e) {
+      aviso.showSnackBar(SnackBar(content: Text('A IA não respondeu: ${e.details ?? e.status}')));
+      return;
+    } catch (e) {
+      aviso.showSnackBar(SnackBar(content: Text('Erro na IA: $e')));
+      return;
+    } finally {
+      if (mounted) setState(() => _pensando = false);
+    }
+    if (!mounted) return;
+    final acao = r['acao'] as String? ?? 'NENHUMA';
+    final zona = r['zona'] as int?;
+    final ouvido = r['transcricao'] as String? ?? '';
+    if (acao == 'NENHUMA') {
+      aviso.showSnackBar(SnackBar(
+          content: Text('Ouvi "$ouvido", mas não é um comando. ${r['motivo'] ?? ''}'.trim())));
+      return;
+    }
+    final confirmou = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        icon: const Icon(Icons.record_voice_over),
+        title: Text(descreverComando(acao, zona)),
+        content: Text('Ouvi: "$ouvido"\nConfiança: ${((r['confianca'] as num? ?? 0) * 100).round()}%'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Confirmar')),
+        ],
+      ),
+    );
+    if (confirmou == true) await _comando(acao, zona: zona, origem: 'voz', detalhe: ouvido);
+  }
+
+  // ------------------------------------------------------------------ tela
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<List<Map<String, dynamic>>>(
@@ -66,6 +175,7 @@ class _TelaPainelState extends State<TelaPainel> {
         final online = porChave['esp']?['status'] == 'online';
         final v = visualCentral(estado);
         final texto = Theme.of(context).textTheme;
+        final ocupado = _enviando || _pensando;
 
         return ListView(
           padding: const EdgeInsets.all(16),
@@ -94,26 +204,62 @@ class _TelaPainelState extends State<TelaPainel> {
               runSpacing: 8,
               children: [
                 FilledButton.icon(
-                  onPressed: _enviando || estado != 'DESARMADO' ? null : () => _comando('ARMAR'),
+                  onPressed: ocupado || estado != 'DESARMADO' ? null : () => _comando('ARMAR'),
                   icon: const Icon(Icons.lock),
                   label: const Text('Armar'),
                 ),
                 FilledButton.tonalIcon(
                   // Desarmar fica sempre disponível, exceto quando já está desarmada.
-                  onPressed: _enviando || estado == 'DESARMADO' ? null : () => _comando('DESARMAR'),
+                  onPressed: ocupado || estado == 'DESARMADO' ? null : () => _comando('DESARMAR'),
                   icon: const Icon(Icons.lock_open),
                   label: const Text('Desarmar'),
                 ),
                 OutlinedButton.icon(
-                  onPressed: _enviando || estado != 'DESARMADO' ? null : () => _comando('RECONHECER'),
+                  onPressed: ocupado || estado != 'DESARMADO' ? null : () => _comando('RECONHECER'),
                   icon: const Icon(Icons.task_alt),
                   label: const Text('Reconhecer falhas'),
                 ),
               ],
             ),
+            const SizedBox(height: 8),
+            // comando por voz: toque para falar, toque de novo para enviar
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    style: _ouvindo ? FilledButton.styleFrom(backgroundColor: Colors.red) : null,
+                    onPressed: _enviando || _pensando ? null : _microfone,
+                    icon: _pensando
+                        ? const SizedBox(
+                            width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                        : Icon(_ouvindo ? Icons.stop : Icons.mic),
+                    label: Text(_pensando
+                        ? 'Entendendo...'
+                        : _ouvindo
+                            ? 'Ouvindo... toque para enviar'
+                            : 'Falar um comando'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.outlined(
+                  tooltip: 'Digitar um comando',
+                  onPressed: ocupado || _ouvindo ? null : _digitar,
+                  icon: const Icon(Icons.keyboard),
+                ),
+              ],
+            ),
             const SizedBox(height: 16),
             Text('Zonas', style: texto.titleMedium),
-            for (var n = 1; n <= 4; n++) _CartaoZona(n: n, dados: porChave['zona/$n']),
+            for (var n = 1; n <= 4; n++)
+              _CartaoZona(
+                n: n,
+                dados: porChave['zona/$n'],
+                ocupado: ocupado,
+                aoIsolar: (isolar) => _comando(isolar ? 'ISOLAR' : 'REATIVAR', zona: n),
+              ),
+            const SizedBox(height: 16),
+            Text('Inteligência artificial', style: texto.titleMedium),
+            _CartaoIa(stream: _ia),
           ],
         );
       },
@@ -124,13 +270,17 @@ class _TelaPainelState extends State<TelaPainel> {
 class _CartaoZona extends StatelessWidget {
   final int n;
   final Map<String, dynamic>? dados;
-  const _CartaoZona({required this.n, required this.dados});
+  final bool ocupado;
+  final void Function(bool isolar) aoIsolar;
+  const _CartaoZona({required this.n, required this.dados, required this.ocupado, required this.aoIsolar});
 
   @override
   Widget build(BuildContext context) {
-    final v = visualZona(dados?['estado'] as String?);
+    final estado = dados?['estado'] as String?;
+    final v = visualZona(estado);
     final falha = dados?['falha'] == true;
     final pronta = dados?['pronta'] != false;
+    final isolada = estado == 'ISOLADA';
     final (comodo, sensores) = comodos[n]!;
     final extras = [
       if (falha) 'FALHA no cabo ou sensor',
@@ -146,8 +296,95 @@ class _CartaoZona extends StatelessWidget {
         title: Text('Zona $n · $comodo'),
         subtitle: Text('$sensores\n${[v.texto, ...extras].join(' · ')}'),
         isThreeLine: true,
-        trailing: Icon(falha ? Icons.cable : v.icone, color: falha ? Colors.deepOrange : v.cor),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(falha ? Icons.cable : v.icone, color: falha ? Colors.deepOrange : v.cor),
+            PopupMenuButton<bool>(
+              enabled: !ocupado && estado != null,
+              tooltip: 'Isolar ou reativar',
+              onSelected: aoIsolar,
+              itemBuilder: (_) => [
+                if (isolada)
+                  const PopupMenuItem(value: false, child: Text('Reativar a zona'))
+                else
+                  const PopupMenuItem(value: true, child: Text('Isolar a zona')),
+              ],
+            ),
+          ],
+        ),
       ),
+    );
+  }
+}
+
+/// Liga/desliga a contramedida automática e ajusta o limiar de risco.
+class _CartaoIa extends StatelessWidget {
+  final Stream<List<Map<String, dynamic>>> stream;
+  const _CartaoIa({required this.stream});
+
+  Future<void> _salvar(BuildContext context, Map<String, dynamic> campos) async {
+    try {
+      await Supabase.instance.client.from('ia_config').update(campos).eq('id', 1);
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erro ao salvar: $e')));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      stream: stream,
+      builder: (context, snap) {
+        final cfg = (snap.data?.isNotEmpty ?? false) ? snap.data!.first : null;
+        if (cfg == null) {
+          return const Card(
+            child: ListTile(
+              leading: Icon(Icons.psychology_outlined),
+              title: Text('IA de risco não configurada'),
+              subtitle: Text('Rode backend/sql/004_ia.sql no Supabase.'),
+            ),
+          );
+        }
+        final ativa = cfg['ativa'] == true;
+        final limiar = (cfg['limiar'] as num?)?.toDouble() ?? 0.8;
+        final treino = cfg['treinado_em'] == null ? 'modelo inicial' : 'treinada ${dataHora(cfg['treinado_em'])}';
+        return Card(
+          child: Column(
+            children: [
+              SwitchListTile(
+                secondary: const Icon(Icons.psychology),
+                title: const Text('Disparar sozinha quando o risco for alto'),
+                subtitle: Text('Antecipa o alarme sem esperar o atraso · $treino'),
+                value: ativa,
+                onChanged: (v) => _salvar(context, {'ativa': v}),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: Row(
+                  children: [
+                    const Text('Dispara a partir de'),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: SegmentedButton<double>(
+                        showSelectedIcon: false,
+                        segments: [
+                          for (final l in const [0.6, 0.7, 0.8, 0.9])
+                            ButtonSegment(value: l, label: Text('${(l * 100).round()}%')),
+                        ],
+                        selected: {const [0.6, 0.7, 0.8, 0.9].reduce((a, b) => (a - limiar).abs() <= (b - limiar).abs() ? a : b)},
+                        onSelectionChanged: (s) => _salvar(context, {'limiar': s.first}),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

@@ -3,7 +3,8 @@
 // A ESP32 e a ponte entre o FPGA (fios, docs/protocolo_fpga_esp.md) e a nuvem
 // (MQTT no EMQX, topicos em docs/topicos_mqtt.md):
 //   FPGA -> ESP : estado da central e das zonas  -> publica g4/central/estado, g4/zona/n/estado, g4/evento
-//   app  -> ESP : g4/cmd (ARMAR, DESARMAR, RECONHECER) -> linhas de comando -> g4/cmd/resposta
+//   app  -> ESP : g4/cmd (ARMAR, DESARMAR, RECONHECER, DISPARAR, ISOLAR/REATIVAR + zona)
+//                 -> codigo nas linhas de comando -> g4/cmd/resposta
 // Quem decide o alarme e sempre o FPGA: sem Wi-Fi a casa continua protegida.
 //
 // Arquivos: estado_central (o que mudou / quais eventos), link_fpga (pinos e handshake),
@@ -29,7 +30,7 @@ Preferences memoria;
 EstadoCentral est;
 
 // comando recebido pelo MQTT, executado no loop()
-struct Pedido { bool tem = false; char cmd[16]; char id[40]; char origem[64]; } pedido;
+struct Pedido { bool tem = false; char cmd[16]; char id[40]; char origem[64]; int zona; } pedido;
 // quem armou/desarmou por ultimo (para o campo "origem" dos eventos)
 char origem_cmd[64] = "central";
 uint32_t origem_ms = 0;
@@ -102,7 +103,8 @@ void publica_evento(const Evento& e) {
     d["tipo"] = e.tipo;
     if (e.zona) d["zona"] = e.zona; else d["zona"] = nullptr;
     d["detalhe"] = e.detalhe;
-    bool do_app = (!strcmp(e.tipo, "ARMADO") || !strcmp(e.tipo, "DESARMADO") || !strcmp(e.tipo, "RECONHECIDO"))
+    bool do_app = (!strcmp(e.tipo, "ARMADO") || !strcmp(e.tipo, "DESARMADO") || !strcmp(e.tipo, "RECONHECIDO") ||
+                   !strcmp(e.tipo, "ZONA_ISOLADA") || !strcmp(e.tipo, "ZONA_ATIVA") || !strcmp(e.tipo, "ALARME"))
                   && millis() - origem_ms < 5000;
     d["origem"] = do_app ? origem_cmd : "central";
     d["ts"] = ts;
@@ -136,36 +138,44 @@ void ao_receber(char*, byte* payload, unsigned int len) {   // so existe o topic
     snprintf(pedido.cmd, sizeof(pedido.cmd), "%s", d["cmd"] | "");
     snprintf(pedido.id, sizeof(pedido.id), "%s", d["id"] | "");
     snprintf(pedido.origem, sizeof(pedido.origem), "%s", d["origem"] | "app");
+    pedido.zona = d["zona"] | 0;
     pedido.tem = true;
 }
 
 void executa_pedido() {
     if (!pedido.tem) return;
     pedido.tem = false;
-    int pino = -1;
-    if (!strcasecmp(pedido.cmd, "ARMAR")) pino = PIN_ARM_REQ;
-    else if (!strcasecmp(pedido.cmd, "DESARMAR")) pino = PIN_DISARM_REQ;
-    else if (!strcasecmp(pedido.cmd, "RECONHECER")) pino = PIN_RECONHECE_REQ;
+    int codigo = -1;
+    int z = pedido.zona;
+    bool zona_ok = z >= 1 && z <= 4;
+    if (!strcasecmp(pedido.cmd, "ARMAR")) codigo = COD_ARMAR;
+    else if (!strcasecmp(pedido.cmd, "DESARMAR")) codigo = COD_DESARMAR;
+    else if (!strcasecmp(pedido.cmd, "RECONHECER")) codigo = COD_RECONHECER;
+    else if (!strcasecmp(pedido.cmd, "DISPARAR")) codigo = COD_DISPARAR;
+    else if (!strcasecmp(pedido.cmd, "ISOLAR") && zona_ok) codigo = COD_ISOLAR(z);
+    else if (!strcasecmp(pedido.cmd, "REATIVAR") && zona_ok) codigo = COD_REATIVAR(z);
 
     char motivo[64] = "";
     bool ok = false;
-    if (pino < 0) {
-        snprintf(motivo, sizeof(motivo), "comando desconhecido: %s", pedido.cmd);
+    if (codigo < 0) {
+        snprintf(motivo, sizeof(motivo), "comando desconhecido ou zona invalida: %s", pedido.cmd);
     } else {
         snprintf(origem_cmd, sizeof(origem_cmd), "%s", pedido.origem);
         origem_ms = millis();
-        int r = link_fpga::comando(pino);
+        int r = link_fpga::comando((uint8_t)codigo);
         ok = (r == 1);
         if (r < 0) snprintf(motivo, sizeof(motivo), "o FPGA nao respondeu");
-        else if (!ok && pino == PIN_ARM_REQ) est.motivo_recusa(motivo, sizeof(motivo));
+        else if (!ok && codigo == COD_ARMAR) est.motivo_recusa(motivo, sizeof(motivo));
+        else if (!ok && codigo == COD_DISPARAR) snprintf(motivo, sizeof(motivo), "so e possivel com a central armada");
         else if (!ok) snprintf(motivo, sizeof(motivo), "so e possivel com a central desarmada");
-        if (ok && pino == PIN_RECONHECE_REQ) est.novo_evento("RECONHECIDO", 0, "");
+        if (ok && codigo == COD_RECONHECER) est.novo_evento("RECONHECIDO", 0, "");
     }
     JsonDocument d;
     char ts[32];
     agora_iso(ts, sizeof(ts));
     d["id"] = pedido.id;
     d["cmd"] = pedido.cmd;
+    if (pedido.zona) d["zona"] = pedido.zona;
     d["ok"] = ok;
     d["motivo"] = motivo;
     d["ts"] = ts;

@@ -11,8 +11,9 @@ Mudou algo aqui? Mude nos dois lugares no mesmo commit.
 - **FPGA → ESP32: mensagens de estado.** Cada mensagem tem 8 bits, enviados em 2 nibbles (4 bits) pelo
   barramento `DADOS[3:0]`, com handshake `REQ`/`ACK`. O primeiro nibble é o **endereço** (o que é) e o
   segundo é o **valor**.
-- **ESP32 → FPGA: comandos.** Uma linha por comando (`ARM_REQ`, `DISARM_REQ`, `RECONHECE_REQ`), com resposta
-  em `CMD_ACK`/`CMD_OK`.
+- **ESP32 → FPGA: comandos.** 4 linhas (`ARM_REQ`, `DISARM_REQ`, `RECONHECE_REQ`, `EXT_REQ`) formam um
+  código de 4 bits, com resposta em `CMD_ACK`/`CMD_OK`. Os 3 comandos originais continuam sendo "uma linha
+  só"; os novos (isolar/reativar zona e disparar, usados pela voz e pela IA) combinam linhas.
 - **Vigilância.** A ESP inverte `HEARTBEAT` a cada 250 ms. Se o FPGA ficar 3 s sem ver mudança, ele assume
   que a ESP travou, liga `MODO_DEGRADADO` e reinicia a ESP por `ESP_RESET`. **A central continua funcionando
   sem a ESP** (alarme local, display e chaves).
@@ -43,9 +44,9 @@ Coloque um resistor de 330 Ω em série em cada fio: ele protege os dois lados s
 | ESP_RESET | FPGA → ESP | JXADC7 | K3 | EN | FPGA só puxa para 0 (senão 'Z') |
 | INICIO | FPGA → ESP | JXADC8 | M3 | 33 | **novo**: marca o 1º nibble |
 | RECONHECE_REQ | ESP → FPGA | JXADC9 | M1 | 19 | **novo**: reconhecer zona degradada pelo app |
-| reserva | — | JXADC10 | N1 | — | |
+| EXT_REQ | ESP → FPGA | JXADC10 | N1 | 4 | **novo**: 4º bit do código de comando (voz e IA) |
 
-Mudança em relação ao plano anterior: `INICIO` e `RECONHECE_REQ` ocuparam 2 das 3 reservas do JXADC.
+Mudanças em relação ao plano anterior: `INICIO`, `RECONHECE_REQ` e `EXT_REQ` ocuparam as 3 reservas do JXADC.
 
 GPIOs evitados na ESP32: 0, 2, 5, 12 e 15 (pinos de boot), 6 a 11 (memória flash) e 1/3 (USB serial).
 
@@ -112,22 +113,36 @@ Regras de segurança:
 
 ## 4. Comandos ESP32 → FPGA
 
+As 4 linhas de comando formam um código `{EXT, RECONHECE, DISARM, ARM}`:
+
 ```
-ARM_REQ  ____/‾‾‾‾‾‾‾‾‾‾‾‾‾‾\__________
-CMD_OK   ========X== 1/0 ==========X===
-CMD_ACK  __________/‾‾‾‾‾‾‾‾‾‾‾‾\______
+linhas   ____/‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾\__________   (as do código sobem juntas)
+CMD_OK   ===========X== 1/0 ==========X===
+CMD_ACK  _____________/‾‾‾‾‾‾‾‾‾‾‾‾‾\______
+              |<-2 ms->|
 ```
 
-1. A ESP sobe **uma** linha de comando (`ARM_REQ`, `DISARM_REQ` ou `RECONHECE_REQ`) e a mantém em 1.
-2. O FPGA executa, coloca o resultado em `CMD_OK` (1 = aceito, 0 = recusado) e sobe `CMD_ACK`.
-3. A ESP lê `CMD_OK` e desce a linha do comando.
-4. O FPGA vê a linha em 0 e desce `CMD_ACK`.
+1. A ESP sobe **juntas** as linhas do código (um único `REG_WRITE` no `GPIO_OUT_W1TS`) e as mantém em 1.
+2. O FPGA vê a primeira linha subir, espera **2 ms** para todas assentarem e lê o código.
+3. O FPGA executa, coloca o resultado em `CMD_OK` (1 = aceito, 0 = recusado) e sobe `CMD_ACK`.
+4. A ESP lê `CMD_OK` e desce todas as linhas.
+5. O FPGA vê as 4 linhas em 0 e desce `CMD_ACK`.
 
-| Comando | Aceito quando | Recusado quando |
-|---|---|---|
-| ARM_REQ | central DESARMADA e as 4 zonas prontas | alguma zona não pronta (a ESP vê qual pelo bit "pronta" de SENSORES_n) |
-| DISARM_REQ | sempre (cancela atraso e alarme) | — |
-| RECONHECE_REQ | central DESARMADA | central armada |
+| Código | Comando | Aceito quando | Recusado quando |
+|---|---|---|---|
+| `0001` | ARMAR | central DESARMADA e as 4 zonas prontas | alguma zona não pronta (a ESP vê qual pelo bit "pronta" de SENSORES_n) |
+| `0010` | DESARMAR | sempre (cancela atraso e alarme) | — |
+| `0100` | RECONHECER | central DESARMADA | central armada |
+| `0111` | DISPARAR | central armada (ARMADO, ATRASO ou ALARME) | desarmada ou no tempo de saída |
+| `10zz` | REATIVAR zona zz+1 | sempre | — |
+| `11zz` | ISOLAR zona zz+1 | sempre | — |
+| outros | — | — | sempre (código inválido) |
+
+- **ISOLAR/REATIVAR**: o FPGA guarda uma máscara de 4 bits. A zona vigia só com a chave SW1–SW4 ligada **e**
+  sem isolamento pelo app (`en_z = SW and not iso`). Uma zona isolada aparece como `ISOLADA` no endereço da
+  zona e conta como pronta (não impede armar).
+- **DISPARAR**: leva a `unidade_controle` direto ao estado de disparo (`1000`), sem esperar o atraso. Fica
+  valendo até o desarme. É a contramedida da IA de risco (`docs/ia.md`) e o "pânico" falado.
 
 O arme tem duas origens que convivem: a chave SW0 e o app. No `interface_esp`, `seg` vira um registrador.
 A **borda** de subida da SW0 ou um ARM_REQ aceito armam; a borda de descida da SW0 ou um DISARM_REQ desarmam.

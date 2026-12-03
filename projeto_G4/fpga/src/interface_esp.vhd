@@ -9,9 +9,16 @@
 --    Envia quando um valor muda e, a cada 1 s, uma varredura completa
 --    (enderecos 0 a 10 e depois 15 = fim da varredura).
 --    Sem ACK em G_TIMEOUT_MS: solta REQ e reenvia a mensagem inteira.
--- 2) COMANDOS ESP32 -> FPGA: ARM_REQ, DISARM_REQ, RECONHECE_REQ.
+-- 2) COMANDOS ESP32 -> FPGA: 4 linhas {EXT_REQ, RECONHECE_REQ, DISARM_REQ, ARM_REQ}
+--    formam um codigo de 4 bits. A ESP sobe as linhas do codigo juntas; o FPGA
+--    espera 2 ms (assentar) depois da primeira subida e le o codigo:
+--      0001 ARMAR   0010 DESARMAR   0100 RECONHECER   0111 DISPARAR
+--      10zz REATIVAR zona zz+1      11zz ISOLAR zona zz+1    outros: recusado
 --    O FPGA responde CMD_OK (1 aceito / 0 recusado) e sobe CMD_ACK;
---    a ESP solta o pedido; o FPGA solta CMD_ACK.
+--    a ESP solta as linhas; o FPGA solta CMD_ACK.
+--    ISOLAR/REATIVAR: mascara iso_out (a zona so vigia com a chave ligada E sem isolamento).
+--    DISPARAR: so com a central armada (ARMADO, ATRASO ou ALARME); fica em 1 ate o desarme
+--    e leva a unidade_controle direto ao ALARME, sem esperar o atraso (usado pela IA).
 -- 3) seg (arme): registrador unico. Arma com borda de subida da chave SW0
 --    ou ARM_REQ, so se a central esta desarmada e todas as zonas prontas.
 --    Desarma com borda de descida da SW0 ou DISARM_REQ (sempre aceito).
@@ -22,7 +29,8 @@ use IEEE.NUMERIC_STD.ALL;
 
 entity interface_esp is
     Generic ( G_TIMEOUT_MS   : natural := 2;        -- espera maxima pelo ACK
-              G_VARREDURA_MS : natural := 1_000 );  -- periodo da varredura completa
+              G_VARREDURA_MS : natural := 1_000;    -- periodo da varredura completa
+              G_ASSENTA_MS   : natural := 2 );      -- espera as 4 linhas do codigo assentarem
     Port ( clk, rst, tick_ms : in STD_LOGIC;
            -- estado do sistema (ja no dominio de 100 MHz)
            central_cod : in  STD_LOGIC_VECTOR(2 downto 0);   -- 0 a 4 (end. 0)
@@ -35,6 +43,8 @@ entity interface_esp is
            prontas     : in  STD_LOGIC;     -- todas as zonas prontas
            desarmada   : in  STD_LOGIC;     -- central em DESARMADO
            seg_out     : out STD_LOGIC;     -- vai para a unidade_controle e temporizador
+           iso_out     : out STD_LOGIC_VECTOR(4 downto 1);  -- zonas isoladas pelo app
+           dispara_out : out STD_LOGIC;     -- DISPARAR aceito: alarme ja, sem atraso
            ack_out     : out STD_LOGIC;     -- pulso de reconhecimento vindo do app
            varredura_ok: out STD_LOGIC;     -- pulso: uma varredura completa foi entregue
            -- pinos da ESP32
@@ -44,14 +54,14 @@ entity interface_esp is
            esp_ack     : in  STD_LOGIC;
            esp_cmd_ack : out STD_LOGIC;
            esp_cmd_ok  : out STD_LOGIC;
-           esp_arm_req, esp_disarm_req, esp_rec_req : in STD_LOGIC );
+           esp_arm_req, esp_disarm_req, esp_rec_req, esp_ext_req : in STD_LOGIC );
 end interface_esp;
 
 architecture Behavioral of interface_esp is
     -- sincronizadores das entradas vindas da ESP32
-    signal a1, a2, m1, m2, d1, d2, r1, r2 : std_logic := '0';
+    signal a1, a2, m1, m2, d1, d2, r1, r2, x1, x2 : std_logic := '0';
     attribute ASYNC_REG : string;
-    attribute ASYNC_REG of a1, a2, m1, m2, d1, d2, r1, r2 : signal is "TRUE";
+    attribute ASYNC_REG of a1, a2, m1, m2, d1, d2, r1, r2, x1, x2 : signal is "TRUE";
 
     -- tabela de mensagens: enderecos 0 a 10
     type t_tab is array (0 to 10) of std_logic_vector(3 downto 0);
@@ -69,9 +79,14 @@ architecture Behavioral of interface_esp is
     signal cont_to  : integer range 0 to G_TIMEOUT_MS + 1 := 0;
 
     -- comandos
-    type t_cmd is (C_OCIOSO, C_ESPERA);
+    type t_cmd is (C_OCIOSO, C_ASSENTA, C_ESPERA);
     signal cmd      : t_cmd := C_OCIOSO;
+    signal codigo   : std_logic_vector(3 downto 0);
+    signal cont_as  : integer range 0 to G_ASSENTA_MS := 0;
     signal seg_reg  : std_logic := '0';
+    signal iso_reg  : std_logic_vector(4 downto 1) := (others => '0');
+    signal disp_reg : std_logic := '0';
+    signal central_armada : std_logic;
     signal sw_ant   : std_logic := '0';
 begin
 
@@ -88,6 +103,9 @@ atual(8)  <= sens_val(15 downto 12);
 atual(9)  <= '0' & atraso_idx;
 atual(10) <= wdt_cont;
 
+codigo <= x2 & r2 & d2 & m2;   -- {EXT, REC, DISARM, ARM}
+central_armada <= '1' when central_cod = "010" or central_cod = "011" or central_cod = "100" else '0';
+
 process(clk)
 begin
     if rising_edge(clk) then
@@ -95,6 +113,7 @@ begin
         m1 <= esp_arm_req;    m2 <= m1;
         d1 <= esp_disarm_req; d2 <= d1;
         r1 <= esp_rec_req;    r2 <= r1;
+        x1 <= esp_ext_req;    x2 <= x1;
     end if;
 end process;
 
@@ -199,6 +218,7 @@ begin
         ack_out <= '0';
         if rst = '1' then
             cmd <= C_OCIOSO; seg_reg <= '0'; sw_ant <= sw_armar;
+            iso_reg <= (others => '0'); disp_reg <= '0'; cont_as <= 0;
             esp_cmd_ack <= '0'; esp_cmd_ok <= '0';
         else
             -- chave SW0: so as bordas contam
@@ -209,28 +229,52 @@ begin
                 seg_reg <= '0';
             end if;
 
+            -- DISPARAR vale ate o desarme
+            if seg_reg = '0' then
+                disp_reg <= '0';
+            end if;
+
             case cmd is
                 when C_OCIOSO =>
-                    if d2 = '1' then                    -- desarme tem prioridade
-                        seg_reg <= '0';
-                        esp_cmd_ok <= '1'; esp_cmd_ack <= '1'; cmd <= C_ESPERA;
-                    elsif m2 = '1' then
-                        if desarmada = '1' and prontas = '1' then
-                            seg_reg <= '1'; esp_cmd_ok <= '1';
-                        else
-                            esp_cmd_ok <= '0';          -- recusado: zona nao pronta ou ja armada
-                        end if;
-                        esp_cmd_ack <= '1'; cmd <= C_ESPERA;
-                    elsif r2 = '1' then
-                        if desarmada = '1' then
-                            ack_out <= '1'; esp_cmd_ok <= '1';
-                        else
-                            esp_cmd_ok <= '0';
-                        end if;
+                    if codigo /= "0000" then            -- primeira linha subiu
+                        cont_as <= 0; cmd <= C_ASSENTA;
+                    end if;
+                when C_ASSENTA =>                       -- espera as outras linhas do codigo
+                    if tick_ms = '1' then
+                        cont_as <= cont_as + 1;
+                    end if;
+                    if codigo = "0000" then             -- foi so um ruido
+                        cmd <= C_OCIOSO;
+                    elsif cont_as >= G_ASSENTA_MS then
+                        esp_cmd_ok <= '0';              -- padrao: recusado
+                        case codigo is
+                            when "0010" =>              -- DESARMAR: sempre aceito
+                                seg_reg <= '0'; disp_reg <= '0'; esp_cmd_ok <= '1';
+                            when "0001" =>              -- ARMAR
+                                if desarmada = '1' and prontas = '1' then
+                                    seg_reg <= '1'; esp_cmd_ok <= '1';
+                                end if;
+                            when "0100" =>              -- RECONHECER
+                                if desarmada = '1' then
+                                    ack_out <= '1'; esp_cmd_ok <= '1';
+                                end if;
+                            when "0111" =>              -- DISPARAR (IA): so armada
+                                if central_armada = '1' and seg_reg = '1' then
+                                    disp_reg <= '1'; esp_cmd_ok <= '1';
+                                end if;
+                            when "1000" | "1001" | "1010" | "1011" =>   -- REATIVAR zona
+                                iso_reg(to_integer(unsigned(codigo(1 downto 0))) + 1) <= '0';
+                                esp_cmd_ok <= '1';
+                            when "1100" | "1101" | "1110" | "1111" =>   -- ISOLAR zona
+                                iso_reg(to_integer(unsigned(codigo(1 downto 0))) + 1) <= '1';
+                                esp_cmd_ok <= '1';
+                            when others =>              -- codigo invalido
+                                null;
+                        end case;
                         esp_cmd_ack <= '1'; cmd <= C_ESPERA;
                     end if;
-                when C_ESPERA =>                        -- espera a ESP soltar o pedido
-                    if m2 = '0' and d2 = '0' and r2 = '0' then
+                when C_ESPERA =>                        -- espera a ESP soltar as linhas
+                    if codigo = "0000" then
                         esp_cmd_ack <= '0'; cmd <= C_OCIOSO;
                     end if;
             end case;
@@ -238,6 +282,8 @@ begin
     end if;
 end process;
 
-seg_out <= seg_reg;
+seg_out     <= seg_reg;
+iso_out     <= iso_reg;
+dispara_out <= disp_reg;
 
 end Behavioral;

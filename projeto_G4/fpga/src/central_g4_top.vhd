@@ -59,7 +59,7 @@ entity central_g4_top is
            -- ESP32 (Pmod JC e JXADC)
            esp_dados      : out STD_LOGIC_VECTOR(3 downto 0);
            esp_req, esp_inicio, esp_modo_deg, esp_cmd_ack, esp_cmd_ok : out STD_LOGIC;
-           esp_ack, esp_arm_req, esp_disarm_req, esp_rec_req, esp_heartbeat : in STD_LOGIC;
+           esp_ack, esp_arm_req, esp_disarm_req, esp_rec_req, esp_ext_req, esp_heartbeat : in STD_LOGIC;
            esp_reset      : out STD_LOGIC );   -- so puxa para 0 (senao alta impedancia)
 end central_g4_top;
 
@@ -96,6 +96,8 @@ architecture Structural of central_g4_top is
     signal saida_estrobo               : std_logic;
     -- (VHDL-93 nao aceita expressoes no port map: montadas aqui)
     signal disparo                     : std_logic;
+    signal iso, en_z                   : std_logic_vector(4 downto 1);   -- zonas isoladas pelo app
+    signal dispara_ia                  : std_logic;
     signal zonas_val, sens_val         : std_logic_vector(15 downto 0);
 begin
 
@@ -139,7 +141,7 @@ z1: entity work.zona1
     generic map ( G_FILTRO_PRES => G_FILTRO, G_DIAG_MS => G_DIAG_Z1,
                   G_FILTRO_PIR => G_FILTRO, G_FILTRO_VIB => G_FILTRO_VIB )
     port map ( clk => clk, rst => rst, tick_ms => tick, pir => z1_pir, vib => z1_vib, pres => z1_pres,
-               seg => arm_s, en_z1 => sw_s(1), teste => tst(1), forca_pir => fa(1), forca_vib => fb(1),
+               seg => arm_s, en_z1 => en_z(1), teste => tst(1), forca_pir => fa(1), forca_vib => fb(1),
                falha_inj => finj(1), ack => ack_all, tcorr_sel => sw_s(12 downto 11),
                al_z1 => al(1), deg_z1 => deg(1), armada_z1 => open, diag_ok => open, f_z1 => f(1),
                pir_sinc => open, vib_sinc => open, pir_q => sa(1), vib_q => sb(1),
@@ -148,7 +150,7 @@ z1: entity work.zona1
 z2: entity work.zona2
     generic map ( G_FILTRO_PRES => G_FILTRO, G_DIAG_MS => G_DIAG, G_FILTRO_REED => G_FILTRO )
     port map ( clk => clk, rst => rst, tick_ms => tick, mic => z2_mic, reed => z2_reed, pres => z2_pres,
-               seg => arm_s, en_z2 => sw_s(2), teste => tst(2), forca_mic => fa(2), forca_reed => fb(2),
+               seg => arm_s, en_z2 => en_z(2), teste => tst(2), forca_mic => fa(2), forca_reed => fb(2),
                falha_inj => finj(2), ack => ack_all, tcorr_sel => sw_s(12 downto 11),
                al_z2 => al(2), deg_z2 => deg(2), armada_z2 => open, diag_ok => open, f_z2 => f(2),
                mic_q => sa(2), reed_q => sb(2), pronta => pronta(2), pres_ok => pres_ok(2), ea_z2 => ea2 );
@@ -157,7 +159,7 @@ z3: entity work.zona3
     generic map ( G_FILTRO_PRES => G_FILTRO, G_DIAG_MS => G_DIAG,
                   G_FILTRO_TOQ => G_FILTRO, G_FILTRO_OPT => G_FILTRO_RAP )
     port map ( clk => clk, rst => rst, tick_ms => tick, toq => z3_toq, opt => z3_opt, pres => z3_pres,
-               seg => arm_s, en_z3 => sw_s(3), teste => tst(3), forca_toq => fa(3), forca_opt => fb(3),
+               seg => arm_s, en_z3 => en_z(3), teste => tst(3), forca_toq => fa(3), forca_opt => fb(3),
                falha_inj => finj(3), ack => ack_all, tcorr_sel => sw_s(12 downto 11),
                al_z3 => al(3), deg_z3 => deg(3), armada_z3 => open, diag_ok => open, f_z3 => f(3),
                toq_sinc => open, opt_sinc => open, toq_q => sa(3), opt_q => sb(3),
@@ -169,19 +171,22 @@ z4: entity work.zona4
                   G_US_MIN => G_US_MIN, G_US_LIMITE => G_US_LIMITE )
     port map ( clk => clk, rst => rst, tick_ms => tick, fsr => z4_fsr, hc_echo => z4_echo,
                hc_trig => z4_trig, pres => z4_pres,
-               seg => arm_s, en_z4 => sw_s(4), teste => tst(4), forca_fsr => fa(4), forca_us => fb(4),
+               seg => arm_s, en_z4 => en_z(4), teste => tst(4), forca_fsr => fa(4), forca_us => fb(4),
                falha_inj => finj(4), ack => ack_all, tcorr_sel => sw_s(12 downto 11),
                al_z4 => al(4), deg_z4 => deg(4), armada_z4 => open, diag_ok => open, f_z4 => f(4),
                fsr_q => sa(4), us_q => sb(4), pronta => pronta(4), pres_ok => pres_ok(4), ea_z4 => ea4 );
 
 prontas <= pronta(1) and pronta(2) and pronta(3) and pronta(4);
 
+-- a zona vigia com a chave ligada E sem isolamento pelo app (comando ISOLAR)
+en_z <= sw_s(4 downto 1) and not iso;
+
 ---------------------------------------------------------------- central (professor, adaptada)
 uc: entity work.unidade_controle
     port map ( clk => clk, stemp => stemp, dtemp => dtemp,
                z1 => al(1), z2 => al(2), z3 => al(3), z4 => al(4),
                pronta1 => pronta(1), pronta2 => pronta(2), pronta3 => pronta(3), pronta4 => pronta(4),
-               sem_atraso => sem_atraso, armada => armada_uc, alarme => alarme_uc,
+               sem_atraso => sem_atraso, dispara => dispara_ia, armada => armada_uc, alarme => alarme_uc,
                esp32 => esp32_uc, eao => eao_uc, seg => seg_cmd );
 
 temp: entity work.temporizador
@@ -217,7 +222,7 @@ estrobo_en <= saida_estrobo;
 
 disp: entity work.display_alarme
     port map ( clk => clk, rst => rst, tick_ms => tick, armada => arm_s,
-               disparo => disparo, teste => sw_s(5), en => sw_s(4 downto 1),
+               disparo => disparo, teste => sw_s(5), en => en_z,
                al => al, deg => deg, ea_z1 => ea1, ea_z2 => ea2, ea_z3 => ea3, ea_z4 => ea4,
                an => an, seg7 => seg7, dp => dp );
 
@@ -234,10 +239,12 @@ esp_if: entity work.interface_esp
                zonas_val => zonas_val, sens_val => sens_val,
                atraso_idx => sw_s(15 downto 13), wdt_cont => wdt,
                sw_armar => sw_s(0), prontas => prontas, desarmada => desarmada,
-               seg_out => seg_cmd, ack_out => ack_app, varredura_ok => var_ok,
+               seg_out => seg_cmd, iso_out => iso, dispara_out => dispara_ia,
+               ack_out => ack_app, varredura_ok => var_ok,
                esp_dados => esp_dados, esp_req => esp_req, esp_inicio => esp_inicio,
                esp_ack => esp_ack, esp_cmd_ack => esp_cmd_ack, esp_cmd_ok => esp_cmd_ok,
-               esp_arm_req => esp_arm_req, esp_disarm_req => esp_disarm_req, esp_rec_req => esp_rec_req );
+               esp_arm_req => esp_arm_req, esp_disarm_req => esp_disarm_req, esp_rec_req => esp_rec_req,
+               esp_ext_req => esp_ext_req );
 
 sup: entity work.supervisor_esp
     generic map ( G_BOOT_MS => G_ESP_BOOT_MS )

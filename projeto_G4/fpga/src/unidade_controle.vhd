@@ -30,6 +30,8 @@
 --  4. Atraso zero (entrada sem_atraso): pula o temporizador e dispara direto.
 --  5. Saida "armada" para as mef_zona e saida "eao" (estado) para o display.
 --  6. No fim do atraso, so o desarme cancela o disparo (o AL fica retido na zona).
+--  7. Entrada "dispara" (comando DISPARAR do app/IA): com a central armada vai direto
+--     ao disparo, sem esperar o atraso. O desarme continua tendo prioridade.
 --
 -- Estados (os mesmos codigos do original):
 --  0000 desarmado | 0001 inicia tempo de saida | 0010 espera o temporizador ligar
@@ -58,6 +60,7 @@ entity unidade_controle is
            z1, z2, z3, z4 : in STD_LOGIC;                  -- G4: agora sao os AL das mef_zona
            pronta1, pronta2, pronta3, pronta4 : in STD_LOGIC; -- G4: zona em repouso (pode armar)
            sem_atraso : in STD_LOGIC;                      -- G4: 1 quando o atraso configurado e 0 s
+           dispara : in STD_LOGIC;                         -- G4: DISPARAR vindo da ESP32 (IA)
            armada : out STD_LOGIC;                         -- G4: avisa as mef_zona que a central armou
            alarme : out STD_LOGIC;
            esp32 : out STD_LOGIC;
@@ -68,6 +71,7 @@ entity unidade_controle is
    signal clk1, clk2, clk3, spulso: std_logic;
    signal stempi, z1i, z2i, z3i, z4i, segi: std_logic;
    signal prontasi, sem_atrasoi, alguma_zona: std_logic;   -- G4: entradas novas amostradas
+   signal disparai: std_logic := '0';                      -- G4
    signal dtempi, esp32i: std_logic;
 
 end unidade_controle;
@@ -105,6 +109,7 @@ begin
       segi <= seg;
       prontasi <= pronta1 and pronta2 and pronta3 and pronta4; -- G4: todas prontas
       sem_atrasoi <= sem_atraso;                               -- G4
+      disparai <= dispara;                                     -- G4
   end if;
 end process;
 
@@ -155,10 +160,12 @@ if (ea="0011") then
 end if;
 
 if (ea="0100") then
-  if (segi='1' and alguma_zona='0') then  -- G4: as 4 zonas em vez de z1..z4 separadas
+  if (segi='1' and alguma_zona='0' and disparai='0') then  -- G4: as 4 zonas em vez de z1..z4 separadas
   ea <= "0100";
   elsif (segi='0') then
   ea <= "0000";
+  elsif (disparai='1') then               -- G4: DISPARAR da IA: alarme ja
+  ea <= "1000";
   elsif (sem_atrasoi='1') then            -- G4: atraso zero: dispara direto
   ea <= "1000";
   else
@@ -167,12 +174,18 @@ if (ea="0100") then
 end if;
 
 if (ea="0101") then
-   ea <= "0110";
+   if (segi='1' and disparai='1') then    -- G4: DISPARAR da IA durante o atraso
+      ea <= "1000";
+   else
+      ea <= "0110";
+   end if;
 end if;
 
 if (ea="0110") then
   if (segi='0') then                      -- G4: desarme cancela o atraso
       ea <= "0000";
+  elsif (disparai='1') then               -- G4: DISPARAR da IA durante o atraso
+      ea <= "1000";
   elsif stempi='0' then
       ea <= "0110";
       else
@@ -181,7 +194,7 @@ if (ea="0110") then
 end if;
 
 if (ea="0111") then
-  if stempi='1' and segi='1' then         -- G4: continua contando enquanto armada
+  if stempi='1' and segi='1' and disparai='0' then  -- G4: continua contando enquanto armada
       ea <= "0111";
       elsif (segi='0') then               -- G4: so o desarme cancela (antes: ou z1 voltar a 0)
       ea <= "0000";

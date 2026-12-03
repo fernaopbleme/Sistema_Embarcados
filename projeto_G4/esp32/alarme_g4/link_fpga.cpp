@@ -49,7 +49,7 @@ void inicia() {
     const int entradas[] = {PIN_DADOS0, PIN_DADOS1, PIN_DADOS2, PIN_DADOS3, PIN_REQ, PIN_INICIO,
                             PIN_CMD_ACK, PIN_CMD_OK, PIN_MODO_DEGRADADO};
     for (int p : entradas) pinMode(p, INPUT);   // o FPGA sempre comanda esses pinos
-    const int saidas[] = {PIN_ACK, PIN_ARM_REQ, PIN_DISARM_REQ, PIN_RECONHECE_REQ, PIN_HEARTBEAT};
+    const int saidas[] = {PIN_ACK, PIN_ARM_REQ, PIN_DISARM_REQ, PIN_RECONHECE_REQ, PIN_EXT_REQ, PIN_HEARTBEAT};
     for (int p : saidas) { pinMode(p, OUTPUT); digitalWrite(p, LOW); }
 
     fila = xQueueCreate(64, sizeof(uint8_t));
@@ -82,12 +82,23 @@ static bool espera(int pino, int nivel, uint32_t ms) {
     return true;
 }
 
-int comando(int pino_pedido) {
+// mascara das linhas de comando para um codigo {EXT, RECONHECE, DISARM, ARM}
+static uint32_t mascara(uint8_t codigo) {
+    uint32_t m = 0;
+    if (codigo & 0x1) m |= 1UL << PIN_ARM_REQ;
+    if (codigo & 0x2) m |= 1UL << PIN_DISARM_REQ;
+    if (codigo & 0x4) m |= 1UL << PIN_RECONHECE_REQ;
+    if (codigo & 0x8) m |= 1UL << PIN_EXT_REQ;
+    return m;
+}
+
+int comando(uint8_t codigo) {
     espera(PIN_CMD_ACK, LOW, TIMEOUT_COMANDO_MS);  // termina um comando anterior, se houver
-    digitalWrite(pino_pedido, HIGH);
+    uint32_t m = mascara(codigo);
+    REG_WRITE(GPIO_OUT_W1TS_REG, m);             // todas as linhas do codigo sobem juntas
     bool respondeu = espera(PIN_CMD_ACK, HIGH, TIMEOUT_COMANDO_MS);
     int ok = digitalRead(PIN_CMD_OK);
-    digitalWrite(pino_pedido, LOW);
+    REG_WRITE(GPIO_OUT_W1TC_REG, m);             // e descem juntas
     if (!respondeu) return -1;
     espera(PIN_CMD_ACK, LOW, TIMEOUT_COMANDO_MS);
     return ok ? 1 : 0;

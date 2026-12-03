@@ -3,7 +3,7 @@
 //
 // Quem chama: um Database Webhook do Supabase (INSERT na tabela comandos).
 // O app grava a linha; o webhook manda {"type":"INSERT","record":{...}} para cá;
-// a função publica {"cmd","id","origem"} em g4/cmd pela API REST do EMQX
+// a função publica {"cmd","id","origem"[,"zona"]} em g4/cmd pela API REST do EMQX
 // e marca enviado_em. A resposta da central volta por g4/cmd/resposta -> mqtt-entrada.
 //
 // Mesma lógica de enviar_comandos() em backend/ponte/ponte.py, com uma melhora:
@@ -46,7 +46,8 @@ Deno.serve(async (req) => {
     return new Response("segredo inválido", { status: 401 });
   }
 
-  let cmd: { id: string; cmd: string; usuario: string; criado_em: string; enviado_em: string | null };
+  let cmd: { id: string; cmd: string; usuario: string | null; criado_em: string; enviado_em: string | null;
+             zona?: number | null; origem?: string };
   try {
     const corpo = await req.json();
     if (corpo.type !== "INSERT" || corpo.table !== "comandos") return new Response("ignorado", { status: 200 });
@@ -65,7 +66,10 @@ Deno.serve(async (req) => {
       return new Response("expirado", { status: 200 });
     }
 
-    const pedido = { cmd: cmd.cmd, id: cmd.id, origem: `app:${cmd.usuario}` };
+    // origem no evento da central: "app:<usuario>", "voz:<usuario>" ou "ia"
+    const origem = cmd.origem === "ia" ? "ia" : `${cmd.origem === "voz" ? "voz" : "app"}:${cmd.usuario}`;
+    const pedido: Record<string, unknown> = { cmd: cmd.cmd, id: cmd.id, origem };
+    if (cmd.zona) pedido.zona = cmd.zona;
     const r = await fetch(`${EMQX_API}/publish`, {
       method: "POST",
       headers: { Authorization: EMQX_AUTH, "Content-Type": "application/json" },
