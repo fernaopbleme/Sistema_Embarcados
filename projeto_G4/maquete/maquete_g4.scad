@@ -685,6 +685,9 @@ module kit_paredes(L, tipos, p) {
 }
 if (part == "kit_paredes_internas") kit_paredes(L_INT, ["lisa","lisa","lisa","lisa","lisa","lisa","lisa","lisa"], 10);
 if (part == "kit_paredes_externas") kit_paredes(L_EXT, ["porta","janela","porta","janela","porta","janela","porta","janela"], 13);
+// meio kit = paredes de 2 comodos (ex.: Z1 + Z2), para quem tem pouco filamento no rolo
+if (part == "kit_paredes_internas_meio") kit_paredes(L_INT, ["lisa","lisa","lisa","lisa"], 10);
+if (part == "kit_paredes_externas_meio") kit_paredes(L_EXT, ["porta","janela","porta","janela"], 13);
 
 // =====================================================================
 //  DIAGRAMAS DE MONTAGEM (so para conferir): montado a esquerda,
