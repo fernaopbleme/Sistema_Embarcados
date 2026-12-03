@@ -245,8 +245,14 @@ begin
         espera_msg(0, "0000", 1 ms, bom);
         wait for 10 us;
         confere("desarme depois do DISPARAR", bom and led(13) = '0');
-        codigo("0111", ok);
-        confere("DISPARAR recusado com a central desarmada", ok = '0');
+        codigo("0111", ok);                  -- panico por voz com a central desarmada
+        confere("DISPARAR (panico) aceito com a central desarmada", ok = '1');
+        wait for 20 us;
+        confere("panico: ALARME na hora, sem tempo de saida (LD13 e buzzer)", led(13) = '1' and buzzer = '1');
+        comando(esp_disarm_req, ok);
+        espera_msg(0, "0000", 1 ms, bom);
+        wait for 10 us;
+        confere("desarme depois do panico", bom and led(13) = '0');
         codigo("0011", ok);
         confere("codigo invalido (ARM + DISARM juntos) recusado", ok = '0');
         codigo("1000", ok);                  -- REATIVAR zona 1

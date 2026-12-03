@@ -17,8 +17,10 @@ TREINO morador marca "invasão"/"alarme falso" no Histórico ──> ia-risco (t
 
 ## 1. Comando por voz
 
-- **App**: botão "Falar um comando". Grava PCM 16 bits, 16 kHz, mono (pacote `record`, igual no navegador e
-  no Android), monta o WAV e manda em base64 para a Edge Function `voz-comando`. Também dá para digitar.
+- **App**: botão grande no topo do Painel, que funciona como áudio de WhatsApp: **segure para falar, solte
+  para enviar**, arraste o dedo para longe para cancelar (pedido do professor: numa emergência, falar é mais
+  fácil que navegar no app). Grava PCM 16 bits, 16 kHz, mono (pacote `record`, igual no navegador e no
+  Android), monta o WAV e manda em base64 para a Edge Function `voz-comando`. Também dá para digitar.
 - **`voz-comando`**: confere o login e manda o áudio ao **Gemini** (plano gratuito do Google AI Studio, sem
   cartão) com instruções e um **esquema JSON**. A resposta é sempre
   `{transcricao, acao, zona, confianca}`, com `acao` ∈ ARMAR, DESARMAR, RECONHECER, ISOLAR, REATIVAR,
@@ -28,6 +30,9 @@ TREINO morador marca "invasão"/"alarme falso" no Histórico ──> ia-risco (t
 - **Confirmação**: o app mostra "Isolar a zona 1 (noroeste) · Ouvi: 'desligar zona 1'". O comando só é
   criado depois do toque em Confirmar, com `origem = 'voz'`. Desarmar por voz sem confirmação seria
   perigoso: qualquer um gritando pela janela poderia tentar.
+- **Pânico** ("socorro", "tem alguém aqui", "dispara o alarme"): é a exceção, vai **sem confirmação**. O
+  DISPARAR funciona até com a central desarmada (morador em casa): o FPGA arma e vai direto ao ALARME.
+  Disparar por engano só faz barulho; desarmar continua exigindo confirmação.
 
 ## 2. Risco de invasão (contramedida automática)
 

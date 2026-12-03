@@ -1,7 +1,7 @@
 # FPGA — projeto integrado da central G4
 
 Topo: `fpga/src/central_g4_top.vhd`. Pinos: `fpga/constraints/central_g4.xdc`.
-Projeto do Vivado: `fpga/vivado/criar_projeto.tcl`. Teste do sistema: `fpga/sim/tb_central_g4.vhd` (46 casos, 0 erros).
+Projeto do Vivado: `fpga/vivado/criar_projeto.tcl`. Teste do sistema: `fpga/sim/tb_central_g4.vhd` (48 casos, 0 erros).
 
 ## Diagrama de blocos
 
@@ -83,7 +83,7 @@ Os laços de presença e o reed têm pull-up no XDC: cabo solto lê 1. Sensores 
 pull-down: sem nada ligado, leem 0. **Os pinos dos testes isolados de cada zona (`fpga/equipe`) são outros**:
 para a placa integrada, vale esta tabela.
 
-## O que o teste do sistema confere (`tb_central_g4`, 46 casos)
+## O que o teste do sistema confere (`tb_central_g4`, 48 casos)
 
 Partida com as 4 zonas prontas e a ESP recebendo o estado · arme pelo app e tempo de saída · toque na Z3
 gera AL na hora e AL_DEG sem confirmação até Tcorr · atraso de entrada e ALARME com buzzer, estrobo e cerca
@@ -91,7 +91,7 @@ gera AL na hora e AL_DEG sem confirmação até Tcorr · atraso de entrada e ALA
 arme · arme pela SW0 com atraso 0 e alarme imediato pelo ultrassom · ESP travada: reset pelo FPGA, modo
 degradado e contador de resets · comandos novos (voz e IA): ISOLAR a zona 1 (fica ISOLADA, continua pronta
 e não gera AL com PIR + vibração), DISPARAR com a central armada leva ao ALARME na hora, DISPARAR desarmada
-é recusado, código inválido é recusado, REATIVAR devolve a zona a MONITORA.
+(pânico por voz) também leva ao ALARME na hora, código inválido é recusado, REATIVAR devolve a zona a MONITORA.
 
 ## Falta
 

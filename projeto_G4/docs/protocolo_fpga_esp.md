@@ -133,7 +133,7 @@ CMD_ACK  _____________/‾‾‾‾‾‾‾‾‾‾‾‾‾\______
 | `0001` | ARMAR | central DESARMADA e as 4 zonas prontas | alguma zona não pronta (a ESP vê qual pelo bit "pronta" de SENSORES_n) |
 | `0010` | DESARMAR | sempre (cancela atraso e alarme) | — |
 | `0100` | RECONHECER | central DESARMADA | central armada |
-| `0111` | DISPARAR | central armada (ARMADO, ATRASO ou ALARME) | desarmada ou no tempo de saída |
+| `0111` | DISPARAR | sempre (desarmada, também arma: é o pânico por voz) | — |
 | `10zz` | REATIVAR zona zz+1 | sempre | — |
 | `11zz` | ISOLAR zona zz+1 | sempre | — |
 | outros | — | — | sempre (código inválido) |
@@ -141,8 +141,9 @@ CMD_ACK  _____________/‾‾‾‾‾‾‾‾‾‾‾‾‾\______
 - **ISOLAR/REATIVAR**: o FPGA guarda uma máscara de 4 bits. A zona vigia só com a chave SW1–SW4 ligada **e**
   sem isolamento pelo app (`en_z = SW and not iso`). Uma zona isolada aparece como `ISOLADA` no endereço da
   zona e conta como pronta (não impede armar).
-- **DISPARAR**: leva a `unidade_controle` direto ao estado de disparo (`1000`), sem esperar o atraso. Fica
-  valendo até o desarme. É a contramedida da IA de risco (`docs/ia.md`) e o "pânico" falado.
+- **DISPARAR**: leva a `unidade_controle` direto ao estado de disparo (`1000`) de qualquer estado, sem tempo
+  de saída nem atraso. Fica valendo até o desarme. É o "pânico" falado (morador em casa, central desarmada) e a
+  contramedida da IA de risco (`docs/ia.md`), que só o envia com a central armada.
 
 O arme tem duas origens que convivem: a chave SW0 e o app. No `interface_esp`, `seg` vira um registrador.
 A **borda** de subida da SW0 ou um ARM_REQ aceito armam; a borda de descida da SW0 ou um DISARM_REQ desarmam.

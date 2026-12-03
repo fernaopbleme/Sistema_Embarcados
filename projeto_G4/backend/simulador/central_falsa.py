@@ -161,16 +161,16 @@ class Central:
             return True, ""
 
     def disparar(self, origem):
-        """DISPARAR (IA): com a central armada vai direto ao ALARME, sem esperar o atraso."""
+        """DISPARAR (pânico por voz ou IA): vai direto ao ALARME de qualquer estado, sem atraso."""
         with self.lock:
-            if self.estado not in ("ARMADO", "ATRASO", "ALARME"):
-                return False, "só é possível com a central armada"
             self.cancelar_timer()
             if self.estado != "ALARME":
+                panico = self.estado in ("DESARMADO", "TEMPO_SAIDA")
                 self.mudar_central("ALARME")
                 zonas = [n for n, z in self.zonas.items() if z["estado"] in ("AL_NORMAL", "AL_DEG")]
-                self.evento("ALARME", detalhe="antecipado: " + ("zonas " + ", ".join(map(str, zonas)) if zonas else "sem zona"),
-                            origem=origem)
+                detalhe = "pânico" if panico else \
+                    "antecipado: " + ("zonas " + ", ".join(map(str, zonas)) if zonas else "sem zona")
+                self.evento("ALARME", detalhe=detalhe, origem=origem)
             return True, ""
 
     def isolar(self, n, isolada, origem):

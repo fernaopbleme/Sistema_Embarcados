@@ -30,8 +30,9 @@
 --  4. Atraso zero (entrada sem_atraso): pula o temporizador e dispara direto.
 --  5. Saida "armada" para as mef_zona e saida "eao" (estado) para o display.
 --  6. No fim do atraso, so o desarme cancela o disparo (o AL fica retido na zona).
---  7. Entrada "dispara" (comando DISPARAR do app/IA): com a central armada vai direto
---     ao disparo, sem esperar o atraso. O desarme continua tendo prioridade.
+--  7. Entrada "dispara" (comando DISPARAR: panico por voz ou IA): vai direto ao disparo de
+--     qualquer estado armado ou desarmado, sem tempo de saida nem atraso. O desarme
+--     continua tendo prioridade.
 --
 -- Estados (os mesmos codigos do original):
 --  0000 desarmado | 0001 inicia tempo de saida | 0010 espera o temporizador ligar
@@ -124,7 +125,9 @@ if (ea="1001" or ea="1010" or ea="1011" or ea="1100" or ea="1101" or ea="1110" o
 end if;
 
 if (ea="0000") then
-    if (segi='1' and prontasi='1') then   -- G4: so arma com as 4 zonas prontas
+    if (segi='1' and disparai='1') then   -- G4: panico com a central desarmada
+        ea <= "1000";
+    elsif (segi='1' and prontasi='1') then   -- G4: so arma com as 4 zonas prontas
         ea <="0001";
     else
         ea <="0000";
@@ -132,7 +135,9 @@ if (ea="0000") then
 end if;
 
 if (ea="0001") then
-  if (sem_atrasoi='1') then               -- G4: atraso zero: arma sem tempo de saida
+  if (disparai='1') then                  -- G4: panico
+    ea <= "1000";
+  elsif (sem_atrasoi='1') then            -- G4: atraso zero: arma sem tempo de saida
     ea <= "0100";
   else
     ea <= "0010";
@@ -142,6 +147,8 @@ end if;
 if (ea="0010") then
   if (segi='0') then                      -- G4: desarme durante a contagem volta ao inicio
       ea <= "0000";
+  elsif (disparai='1') then               -- G4: panico no tempo de saida
+      ea <= "1000";
   elsif stempi='0' then
       ea <= "0010";
       else
@@ -152,6 +159,8 @@ end if;
 if (ea="0011") then
   if (segi='0') then                      -- G4: desarme durante a contagem volta ao inicio
       ea <= "0000";
+  elsif (disparai='1') then               -- G4: panico no tempo de saida
+      ea <= "1000";
   elsif stempi='1' then
       ea <= "0011";
       else
