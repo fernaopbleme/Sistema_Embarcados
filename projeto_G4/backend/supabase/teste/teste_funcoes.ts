@@ -144,6 +144,17 @@ try {
   await falso("/__modo", { gemini: { transcricao: "x", acao: "APAGAR_TUDO", zona: 9, confianca: 1 } });
   r = await chama({ texto: "x" }, U);
   confere("ação fora da lista vira NENHUMA", r.corpo.acao === "NENHUMA" && r.corpo.zona === null, r.corpo);
+  // modelo principal sobrecarregado (503, como aconteceu de verdade): usa o de reserva
+  await falso("/__modo", { gemini_ocupados: ["gemini-flash-latest"],
+    gemini: { transcricao: "foi alarme falso", acao: "DESARMAR", zona: null, confianca: 0.9 } });
+  r = await chama({ texto: "foi alarme falso" }, U);
+  e = await estado();
+  confere("503 no modelo principal: responde pelo de reserva", r.status === 200 && r.corpo.acao === "DESARMAR" &&
+    e.log.gemini.at(-1)?.modelo === "gemini-2.5-flash", { r: r.corpo, modelos: e.log.gemini.map((x: { modelo: string }) => x.modelo) });
+  await falso("/__modo", { gemini_ocupados: ["gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"] });
+  r = await chama({ texto: "foi alarme falso" }, U);
+  confere("todos ocupados: 502 com mensagem para tentar de novo", r.status === 502, r);
+  await falso("/__modo", { gemini_ocupados: [] });
   r = await chama({ audio_base64: "A".repeat(2000), mime: "video/mp4" }, U);
   confere("formato de áudio estranho: 400", r.status === 400);
   const pre = await fetch("http://127.0.0.1:8000", { method: "OPTIONS" });
