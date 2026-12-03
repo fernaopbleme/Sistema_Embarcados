@@ -1,7 +1,8 @@
 // voz-comando — G4
 // Comando por voz: o app grava a fala e manda para cá; o Gemini transcreve e devolve
-// o comando em JSON. A função NÃO executa nada: o app mostra o que entendeu e só cria
-// o comando (tabela comandos, origem "voz") depois que o morador confirmar.
+// o comando em JSON. A função NÃO executa nada: quem cria o comando (tabela comandos,
+// origem "voz") é o app, na hora em que o morador solta o botão (confiança >= 75%)
+// ou depois de confirmar (confiança menor).
 //
 // POST (com o login do morador)
 //   {"audio_base64": "...", "mime": "audio/wav"}   ou   {"texto": "desligar a zona 1"}
@@ -38,7 +39,8 @@ zona 1 = noroeste (PIR e vibração), zona 2 = nordeste (microfone e porta com r
 zona 3 = sudoeste (toque e barreira laser), zona 4 = sudeste (tapete de pressão e ultrassom).
 Transcreva a fala (português do Brasil) e escolha UMA ação:
 - ARMAR: ligar/ativar o alarme da casa inteira.
-- DESARMAR: desligar/desativar o alarme da casa inteira, "cheguei", "pode desligar o alarme".
+- DESARMAR: desligar/desativar o alarme da casa inteira, "cheguei", "pode desligar o alarme",
+  "foi alarme falso", "fui eu", "foi engano", "cancela o alarme", "para de tocar".
 - RECONHECER: reconhecer ou limpar as falhas.
 - ISOLAR: desligar, ignorar ou isolar UMA zona (precisa da zona). Ex.: "desligar zona 1", "ignora o quarto nordeste".
 - REATIVAR: ligar, reativar ou voltar a vigiar UMA zona (precisa da zona).

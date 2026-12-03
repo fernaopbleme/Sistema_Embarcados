@@ -148,7 +148,10 @@ class _TelaPainelState extends State<TelaPainel> {
     if (texto != null && texto.trim().isNotEmpty) await _interpretar({'texto': texto.trim()});
   }
 
-  /// Manda a fala (ou o texto) para a IA, mostra o que ela entendeu e só executa com o OK do morador.
+  /// Confiança mínima para executar a fala direto, sem perguntar.
+  static const _confiancaDireta = 0.75;
+
+  /// Manda a fala (ou o texto) para a IA e executa o comando que ela entendeu.
   Future<void> _interpretar(Map<String, dynamic> corpo) async {
     final aviso = ScaffoldMessenger.of(context);
     setState(() => _pensando = true);
@@ -174,10 +177,16 @@ class _TelaPainelState extends State<TelaPainel> {
           content: Text('Ouvi "$ouvido", mas não é um comando. ${r['motivo'] ?? ''}'.trim())));
       return;
     }
-    // Pânico: numa emergência não dá tempo de confirmar. Dispara na hora.
-    if (acao == 'DISPARAR') {
-      aviso.showSnackBar(SnackBar(backgroundColor: Colors.red, content: Text('Pânico: disparando o alarme ("$ouvido")')));
-      await _comando(acao, origem: 'voz', detalhe: ouvido);
+    // Como um áudio de WhatsApp: soltou o botão, o comando vai. Numa emergência não dá tempo de
+    // confirmar (pânico, ou desarmar um alarme falso). Só pergunta quando a IA não tem certeza.
+    final confianca = (r['confianca'] as num? ?? 0).toDouble();
+    if (confianca >= _confiancaDireta) {
+      aviso.showSnackBar(SnackBar(
+        backgroundColor: acao == 'DISPARAR' ? Colors.red : null,
+        duration: const Duration(seconds: 3),
+        content: Text('Ouvi "$ouvido" → ${descreverComando(acao, zona)}'),
+      ));
+      await _comando(acao, zona: zona, origem: 'voz', detalhe: ouvido);
       return;
     }
     final confirmou = await showDialog<bool>(
@@ -185,10 +194,10 @@ class _TelaPainelState extends State<TelaPainel> {
       builder: (c) => AlertDialog(
         icon: const Icon(Icons.record_voice_over),
         title: Text(descreverComando(acao, zona)),
-        content: Text('Ouvi: "$ouvido"\nConfiança: ${((r['confianca'] as num? ?? 0) * 100).round()}%'),
+        content: Text('Ouvi: "$ouvido"\nNão tenho certeza (${(confianca * 100).round()}%). Executo?'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Confirmar')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Executar')),
         ],
       ),
     );

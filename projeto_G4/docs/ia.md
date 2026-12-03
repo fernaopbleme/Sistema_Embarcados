@@ -27,12 +27,15 @@ TREINO morador marca "invasão"/"alarme falso" no Histórico ──> ia-risco (t
   DISPARAR ou NENHUMA.
 - **Validação** (na função, não no modelo): ação fora da lista, ISOLAR/REATIVAR sem zona ou confiança
   abaixo de 50% viram NENHUMA.
-- **Confirmação**: o app mostra "Isolar a zona 1 (noroeste) · Ouvi: 'desligar zona 1'". O comando só é
-  criado depois do toque em Confirmar, com `origem = 'voz'`. Desarmar por voz sem confirmação seria
-  perigoso: qualquer um gritando pela janela poderia tentar.
-- **Pânico** ("socorro", "tem alguém aqui", "dispara o alarme"): é a exceção, vai **sem confirmação**. O
-  DISPARAR funciona até com a central desarmada (morador em casa): o FPGA arma e vai direto ao ALARME.
-  Disparar por engano só faz barulho; desarmar continua exigindo confirmação.
+- **Como um áudio de WhatsApp**: o botão grande do Painel é "segure para falar". **Soltou, o comando vai**,
+  sem tela de confirmação, porque numa emergência falar é mais rápido do que mexer no app. Vale para
+  todos os comandos: pânico ("socorro"), desarmar um alarme falso ("foi alarme falso", "fui eu"), isolar
+  zona etc. Arrastar o dedo para longe do botão cancela.
+- **Só pergunta quando não tem certeza**: com confiança abaixo de 75% o app mostra o que ouviu e pede
+  "Executar?". Abaixo de 50% a função já descarta.
+- **Por que é seguro sem confirmar**: o microfone só grava enquanto o morador, logado no app, segura o
+  botão no próprio celular. Ninguém de fora consegue mandar um comando gritando pela janela.
+- **Pânico** funciona até com a central desarmada (morador em casa): o FPGA arma e vai direto ao ALARME.
 
 ## 2. Risco de invasão (contramedida automática)
 
