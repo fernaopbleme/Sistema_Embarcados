@@ -33,4 +33,4 @@ da central (`ok`/`motivo`). Isso é o histórico de auditoria que aparece no app
 3. App Flutter: login, painel das zonas, histórico e botões.
 4. Avisos no celular pelo ntfy (o Telegram ficou opcional: a criação de conta por SMS não funcionou).
 5. Backend na nuvem: Edge Functions + regra do EMQX + app no GitHub Pages (a Azure for Students ficou sem crédito).
-6. IA de redução de falso positivo.
+6. IA: comando por voz (Gemini) e risco de invasão com contramedida automática (regressão logística). Detalhes em `docs/ia.md`.

@@ -18,6 +18,7 @@
 #define PIN_ARM_REQ         22
 #define PIN_DISARM_REQ      21
 #define PIN_RECONHECE_REQ   19
+#define PIN_EXT_REQ          4   // 4o bit do codigo de comando (FPGA: JXADC10 / N1)
 #define PIN_HEARTBEAT       18
 // ESP_RESET do FPGA vai direto no pino EN (nao e GPIO)
 
@@ -50,6 +51,15 @@
 #define SENS_S2        0x2
 #define SENS_PRESENCA  0x4
 #define SENS_PRONTA    0x8
+
+// ---------- Codigos de comando ESP -> FPGA ----------
+// 4 linhas {EXT, RECONHECE, DISARM, ARM} sobem juntas; o FPGA le o codigo 2 ms depois.
+#define COD_ARMAR        0x1
+#define COD_DESARMAR     0x2
+#define COD_RECONHECER   0x4
+#define COD_DISPARAR     0x7   // alarme ja, sem esperar o atraso (so com a central armada)
+#define COD_REATIVAR(z)  (0x8 | ((z) - 1))   // z = 1..4
+#define COD_ISOLAR(z)    (0xC | ((z) - 1))
 
 // ---------- Tempos ----------
 // valor de END_ATRASO (0..7) -> segundos

@@ -160,6 +160,30 @@ class Central:
             self.evento("RECONHECIDO", origem=origem)
             return True, ""
 
+    def disparar(self, origem):
+        """DISPARAR (IA): com a central armada vai direto ao ALARME, sem esperar o atraso."""
+        with self.lock:
+            if self.estado not in ("ARMADO", "ATRASO", "ALARME"):
+                return False, "só é possível com a central armada"
+            self.cancelar_timer()
+            if self.estado != "ALARME":
+                self.mudar_central("ALARME")
+                zonas = [n for n, z in self.zonas.items() if z["estado"] in ("AL_NORMAL", "AL_DEG")]
+                self.evento("ALARME", detalhe="antecipado: " + ("zonas " + ", ".join(map(str, zonas)) if zonas else "sem zona"),
+                            origem=origem)
+            return True, ""
+
+    def isolar(self, n, isolada, origem):
+        with self.lock:
+            z = self.zonas[n]
+            if z["isolada"] != isolada:
+                z["isolada"] = isolada
+                if not isolada and self.armada():
+                    z["estado"] = "VIGIA"
+                self.pub_zona(n)
+                self.evento("ZONA_ISOLADA" if isolada else "ZONA_ATIVA", n, origem=origem)
+            return True, ""
+
     # --- eventos físicos simulados (só pelo teclado)
     def violar(self, n, degradado=False):
         with self.lock:
@@ -239,16 +263,27 @@ def ao_receber(_c, _u, msg):
     try:
         d = json.loads(msg.payload)
         cmd, cid, origem = d["cmd"].upper(), d.get("id", ""), d.get("origem", "app")
+        zona = d.get("zona")
     except (ValueError, KeyError, AttributeError):
         print("  comando inválido ignorado:", msg.payload[:80])
         return
-    acoes = {"ARMAR": central.armar, "DESARMAR": central.desarmar, "RECONHECER": central.reconhecer}
-    if cmd not in acoes:
+    acoes = {"ARMAR": central.armar, "DESARMAR": central.desarmar, "RECONHECER": central.reconhecer,
+             "DISPARAR": central.disparar}
+    if cmd in ("ISOLAR", "REATIVAR"):
+        if zona not in (1, 2, 3, 4):
+            ok, motivo = False, "zona inválida"
+        else:
+            ok, motivo = central.isolar(zona, cmd == "ISOLAR", origem)
+    elif cmd not in acoes:
         ok, motivo = False, f"comando desconhecido: {cmd}"
     else:
         ok, motivo = acoes[cmd](origem)
-    print(f"  comando {cmd} de {origem}: {'aceito' if ok else 'recusado - ' + motivo}")
-    central.pub("cmd/resposta", {"id": cid, "cmd": cmd, "ok": ok, "motivo": motivo, "ts": agora()})
+    alvo = f" zona {zona}" if zona else ""
+    print(f"  comando {cmd}{alvo} de {origem}: {'aceito' if ok else 'recusado - ' + motivo}")
+    resposta = {"id": cid, "cmd": cmd, "ok": ok, "motivo": motivo, "ts": agora()}
+    if zona:
+        resposta["zona"] = zona
+    central.pub("cmd/resposta", resposta)
 
 
 cliente.on_connect = ao_conectar

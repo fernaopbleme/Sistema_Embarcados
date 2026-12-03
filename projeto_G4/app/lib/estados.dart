@@ -58,7 +58,23 @@ String textoEvento(Map<String, dynamic> e) {
 String textoOrigem(String? origem) {
   if (origem == null || origem == 'central') return '';
   if (origem.startsWith('app')) return 'pelo app';
+  if (origem.startsWith('voz')) return 'por voz';
+  if (origem == 'ia') return 'pela IA';
   return 'na central';
+}
+
+/// Texto de um comando, para confirmar e para os avisos ("Isolar a zona 1 (noroeste)").
+String descreverComando(String cmd, int? zona) {
+  final onde = zona == null ? '' : ' a zona $zona (${comodos[zona]?.$1 ?? '?'})';
+  return switch (cmd) {
+    'ARMAR' => 'Armar a central',
+    'DESARMAR' => 'Desarmar a central',
+    'RECONHECER' => 'Reconhecer as falhas',
+    'ISOLAR' => 'Isolar$onde',
+    'REATIVAR' => 'Reativar$onde',
+    'DISPARAR' => 'Disparar o alarme agora (pânico)',
+    _ => cmd,
+  };
 }
 
 /// "14:05:09 · 01/12" no fuso do aparelho.

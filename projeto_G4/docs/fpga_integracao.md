@@ -1,7 +1,7 @@
 # FPGA — projeto integrado da central G4
 
 Topo: `fpga/src/central_g4_top.vhd`. Pinos: `fpga/constraints/central_g4.xdc`.
-Projeto do Vivado: `fpga/vivado/criar_projeto.tcl`. Teste do sistema: `fpga/sim/tb_central_g4.vhd` (33 casos, 0 erros).
+Projeto do Vivado: `fpga/vivado/criar_projeto.tcl`. Teste do sistema: `fpga/sim/tb_central_g4.vhd` (46 casos, 0 erros).
 
 ## Diagrama de blocos
 
@@ -77,19 +77,21 @@ Estados no dígito 0: 0 ISOLADA, 1 MONITORA, 2 VIGIA, 3 CONFIRMA, 4 AL_NORMAL, 5
 | JA | Z1 PIR | Z1 SW-420 | Z1 laço | Z2 KY-038 | Z2 reed | Z2 laço | Z3 TTP223 | Z3 receptor |
 | JB | Z3 laço | Z4 FSR (LM393) | Z4 TRIG | Z4 ECHO (divisor!) | Z4 laço | buzzer | estrobo | cerca |
 | JC | DADOS0 | DADOS1 | DADOS2 | DADOS3 | REQ | MODO_DEG | CMD_ACK | CMD_OK |
-| JXADC | ACK | ARM_REQ | DISARM_REQ | HEARTBEAT | ESP_RESET (EN) | INICIO | RECONHECE_REQ | reserva |
+| JXADC | ACK | ARM_REQ | DISARM_REQ | HEARTBEAT | ESP_RESET (EN) | INICIO | RECONHECE_REQ | EXT_REQ |
 
 Os laços de presença e o reed têm pull-up no XDC: cabo solto lê 1. Sensores e linhas vindas da ESP têm
 pull-down: sem nada ligado, leem 0. **Os pinos dos testes isolados de cada zona (`fpga/equipe`) são outros**:
 para a placa integrada, vale esta tabela.
 
-## O que o teste do sistema confere (`tb_central_g4`, 33 casos)
+## O que o teste do sistema confere (`tb_central_g4`, 46 casos)
 
 Partida com as 4 zonas prontas e a ESP recebendo o estado · arme pelo app e tempo de saída · toque na Z3
 gera AL na hora e AL_DEG sem confirmação até Tcorr · atraso de entrada e ALARME com buzzer, estrobo e cerca
 · desarme pelo app · DEG retido bloqueia o arme até o reconhecimento · cabo solto (laço) gera F e recusa o
 arme · arme pela SW0 com atraso 0 e alarme imediato pelo ultrassom · ESP travada: reset pelo FPGA, modo
-degradado e contador de resets.
+degradado e contador de resets · comandos novos (voz e IA): ISOLAR a zona 1 (fica ISOLADA, continua pronta
+e não gera AL com PIR + vibração), DISPARAR com a central armada leva ao ALARME na hora, DISPARAR desarmada
+é recusado, código inválido é recusado, REATIVAR devolve a zona a MONITORA.
 
 ## Falta
 

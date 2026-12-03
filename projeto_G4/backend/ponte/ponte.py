@@ -96,7 +96,7 @@ class Banco:
 
     def comandos_pendentes(self):
         r = self._ok(self.http.get("/comandos", params={
-            "select": "id,cmd,usuario,criado_em", "enviado_em": "is.null", "order": "criado_em.asc"}))
+            "select": "id,cmd,usuario,criado_em,zona,origem", "enviado_em": "is.null", "order": "criado_em.asc"}))
         return r.json() if r.status_code == 200 else []
 
     def atualizar_comando(self, cid, campos):
@@ -248,7 +248,11 @@ def enviar_comandos():
                                                 "respondido_em": agora()})
             log.warning("comando %s expirado", cmd["cmd"])
             continue
-        pedido = {"cmd": cmd["cmd"], "id": cmd["id"], "origem": f"app:{cmd['usuario']}"}
+        origem = cmd.get("origem") or "app"
+        pedido = {"cmd": cmd["cmd"], "id": cmd["id"],
+                  "origem": "ia" if origem == "ia" else f"{origem}:{cmd['usuario']}"}
+        if cmd.get("zona"):
+            pedido["zona"] = cmd["zona"]
         cliente.publish(f"{P}/cmd", json.dumps(pedido), qos=1)
         banco.atualizar_comando(cmd["id"], {"enviado_em": agora()})
         log.info("comando %s enviado", cmd["cmd"])

@@ -98,7 +98,7 @@ set_property -dict { PACKAGE_PIN N2 IOSTANDARD LVCMOS33 PULLDOWN true } [get_por
 set_property -dict { PACKAGE_PIN K3 IOSTANDARD LVCMOS33 } [get_ports {esp_reset}]                      ;# JXADC7 -> EN da ESP32 (so puxa para 0)
 set_property -dict { PACKAGE_PIN M3 IOSTANDARD LVCMOS33 } [get_ports {esp_inicio}]                     ;# JXADC8
 set_property -dict { PACKAGE_PIN M1 IOSTANDARD LVCMOS33 PULLDOWN true } [get_ports {esp_rec_req}]    ;# JXADC9
-## JXADC10 (N1): reserva
+set_property -dict { PACKAGE_PIN N1 IOSTANDARD LVCMOS33 PULLDOWN true } [get_ports {esp_ext_req}]    ;# JXADC10: 4o bit do codigo de comando (ISOLAR/REATIVAR/DISPARAR)
 
 set_property CFGBVS VCCO [current_design]
 set_property CONFIG_VOLTAGE 3.3 [current_design]

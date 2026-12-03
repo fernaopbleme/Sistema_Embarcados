@@ -13,6 +13,8 @@ ESP32 ──MQTT──> EMQX Serverless ──regra HTTP──> Edge Function mq
 |---|---|---|
 | `functions/mqtt-entrada` | Supabase Edge Functions | 500 mil chamadas/mês |
 | `functions/enviar-comando` | Supabase Edge Functions | (mesmo limite) |
+| `functions/voz-comando`, `functions/ia-risco` | Supabase Edge Functions (IA, `docs/ia.md`) | (mesmo limite) |
+| Transcrição e interpretação da voz | Gemini (Google AI Studio) | plano gratuito, sem cartão |
 | Regra MQTT → HTTP | EMQX Serverless, Data Integration | 1 milhão de ações/mês |
 | App web | GitHub Pages (`.github/workflows/app-web.yml`) | repositório público |
 
@@ -113,7 +115,27 @@ Onde olhar se algo falhar: Supabase > Edge Functions > (função) > **Logs**; EM
 Endereço: **https://fernaopbleme.github.io/Sistema_Embarcados/**. A chave `anon` fica visível no site,
 como em todo app Supabase. Ela é pública de propósito: sem login, o RLS não deixa ler nem gravar nada.
 
+## 9. IA: voz e risco de invasão (`docs/ia.md`)
+
+1. **Banco**: SQL Editor > rode `backend/sql/004_ia.sql` inteiro. Pode rodar de novo sem erro.
+2. **Chave do Gemini**: em aistudio.google.com, entre com a conta Google e clique em **Get API key** >
+   **Create API key**. Não pede cartão. Guarde a chave no `.env` como `GEMINI_API_KEY=...`.
+3. **Segredos**: em Edge Functions > Secrets, adicione `GEMINI_API_KEY`. O `GEMINI_MODELO` é opcional
+   (padrão `gemini-flash-latest`).
+4. **Funções novas**, pelo mesmo caminho das outras (Via Editor, nome exato, JWT desligado):
+   `voz-comando` e `ia-risco`. As duas conferem o login do morador sozinhas.
+5. **Atualize** o código da `mqtt-entrada` (agora calcula o risco) e da `enviar-comando` (manda zona e origem).
+6. **Teste** com o simulador ligado:
+   - no app, "Falar um comando" > "desligar a zona 1" > Confirmar: o simulador mostra `ISOLAR zona 1`;
+   - arme, tecle `3` no simulador de madrugada (ou baixe o limiar para 60%): o celular recebe
+     "IA: …% de chance de invasão, alarme antecipado" e a central vai direto para ALARME;
+   - no Histórico, marque violações e toque em "Treinar a IA".
+
 ## Testes locais das funções
+
+`deno run -A teste/teste_funcoes.ts` (desta pasta) sobe servidores falsos (`teste/falso.py`) e testa as
+4 funções, inclusive a IA. Os mesmos testes rodam no GitHub a cada pull request (`.github/workflows/ci.yml`).
+
 
 `deno check functions/*/index.ts` confere os tipos. As duas funções foram testadas com um PostgREST,
 EMQX e ntfy falsos. Cenários de `mqtt-entrada`:

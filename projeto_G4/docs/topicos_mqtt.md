@@ -10,14 +10,15 @@ Quem publica o lado da casa é a ESP32. Até ela chegar, quem faz esse papel é 
 | `g4/central/estado` | ESP32 | sim | 1 | `{"estado": "ARMADO", "atraso_s": 10, "ts": ...}` |
 | `g4/zona/<n>/estado` (n = 1 a 4) | ESP32 | sim | 1 | `{"estado": "AL_NORMAL", "falha": false, "pronta": false, "s1": 1, "s2": 1, "ts": ...}` |
 | `g4/evento` | ESP32 | não | 1 | `{"id": uuid, "tipo": ..., "zona": 3 ou null, "detalhe": ..., "origem": ..., "ts": ...}` |
-| `g4/cmd` | app / backend | não | 1 | `{"cmd": "ARMAR", "id": uuid, "origem": "app:fernao"}` |
+| `g4/cmd` | app / backend | não | 1 | `{"cmd": "ISOLAR", "zona": 1, "id": uuid, "origem": "voz:<usuário>"}` |
 | `g4/cmd/resposta` | ESP32 | não | 1 | `{"id": mesmo id, "cmd": ..., "ok": true/false, "motivo": ..., "ts": ...}` |
 
 **Valores**
 - `central/estado.estado`: `DESARMADO`, `TEMPO_SAIDA`, `ARMADO`, `ATRASO`, `ALARME` (são os mesmos códigos 0 a 4 do protocolo com o FPGA).
 - `zona/<n>/estado.estado`: `ISOLADA`, `MONITORA`, `VIGIA`, `CONFIRMA`, `AL_NORMAL`, `AL_DEG`.
 - `evento.tipo`: `ARMADO`, `DESARMADO`, `ZONA_VIOLADA`, `ALARME`, `SENSOR`, `FALHA`, `FALHA_RESOLVIDA`, `RECONHECIDO`, `ZONA_ISOLADA`, `ZONA_ATIVA`, `ESP_REINICIADA`.
-- `cmd.cmd`: `ARMAR`, `DESARMAR`, `RECONHECER`.
+- `cmd.cmd`: `ARMAR`, `DESARMAR`, `RECONHECER`, `DISPARAR`, `ISOLAR` e `REATIVAR` (esses dois com `zona` de 1 a 4).
+- `cmd.origem`: `app:<usuário>` (botão), `voz:<usuário>` (microfone) ou `ia` (modelo de risco).
 
 **Por que assim**
 - **Estado retido, evento não retido.** Quem abre o app agora recebe na hora o último estado de cada zona,
