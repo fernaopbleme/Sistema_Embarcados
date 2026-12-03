@@ -293,19 +293,33 @@ module capuz_pir() difference() {          // capuz: encaixa por atrito sobre a 
     translate([0, 0, -1]) cylinder(d = 23.6, h = 26);
 }
 
-// HC-SR04: placa 45x20 desliza por cima entre dois trilhos
-module suporte_ultrassom_inst() difference() {
-    union() {
-        clip(56, 40);
-        for (s = [-1, 1]) scale([s, 1, 1]) {
-            translate([19.7, 3.1, -34]) cube([3.2, 3.1, 26]);      // espacador
-            translate([22.9, 3.1, -34]) cube([3.0, 6.4, 26]);      // trilho
-            translate([21.7, 8.0, -34]) cube([4.2, 1.5, 26]);      // aba
+// HC-SR04: placa 45x20 desliza por cima entre dois trilhos.
+// v2: canal fundo (a placa medida tem 3 mm com as soldas e CIs de tras) e o trilho so toca
+// 1 mm da borda por tras, para nao travar nos CIs perto das bordas. Atras da placa fica tudo livre.
+HC_W    = 45;     // largura da placa
+HC_T    = 3.0;    // espessura TOTAL: placa + soldas/CIs de tras (medida no paquimetro)
+HC_FOLGA= 0.6;    // folga do canal
+HC_AR   = 2.0;    // vao extra entre a parede do suporte e o fundo do canal
+HC_TRAS = 1.0;    // quanto o batente de tras entra na borda da placa
+HC_FRENTE = 0.8;  // quanto a aba da frente entra na borda (os "olhos" ficam a ~1 mm da borda)
+module suporte_ultrassom_inst() {
+    xb = HC_W/2 + 0.4;               // face interna do trilho (folga lateral 0,4)
+    yb = 3.2 + HC_AR;                // fundo do canal
+    yf = yb + HC_T + HC_FOLGA;       // frente do canal
+    difference() {
+        union() {
+            clip(56, 40);
+            for (s = [-1, 1]) scale([s, 1, 1]) {
+                translate([xb, 3.1, -34]) cube([3.0, yf + 1.5 - 3.1, 26]);                 // trilho
+                translate([HC_W/2 - HC_TRAS, 3.1, -34]) cube([xb - HC_W/2 + HC_TRAS + 0.01, yb - 3.1, 26]);       // batente de tras
+                translate([HC_W/2 - HC_FRENTE, yf, -34]) cube([xb - HC_W/2 + HC_FRENTE + 0.01, 1.5, 26]);       // aba da frente
+            }
+            translate([-xb - 3, 3.1, -36]) cube([2*xb + 6, yf + 1.5 - 3.1, 3.8]);         // prateleira
         }
-        translate([-25.9, 3.1, -36]) cube([51.8, 6.4, 3.8]);        // prateleira
+        translate([-8, 2.9, -37]) cube([16, yf - 2.9 + 1, 6]);                             // passagem dos pinos e do conector
     }
-    translate([-8, 2.9, -37]) cube([16, 10, 6]);                    // passagem dos pinos
 }
+HC_Y = 3.2 + HC_AR + HC_FOLGA/2;     // onde a placa fica (para as previas)
 
 // Barreira optica: laser KY-008 + modulo LDR, feixe paralelo a parede por dentro da porta
 BEAM_Y = 17; BEAM_Z = -65;           // feixe a 17 mm da parede e 35 mm acima do piso
@@ -577,9 +591,10 @@ module vis_sensores() {
     // HC-SR04 desce por cima entre os trilhos; pinos atravessam a prateleira
     translate([80, 0, 0]) {
         color("SteelBlue") suporte_ultrassom_inst();
-        placa("RoyalBlue", [-22.5, 6.3, -32.2], [45, 1.6, 20]);
-        for (sx = [-13.5, 13.5]) color("Silver") translate([sx, 7.9, -22.2]) rotate([-90, 0, 0]) cylinder(d = 16, h = 12);
-        for (i = [0:3]) color("Gold") translate([-3.8 + i*2.54, 7, -38]) cube([0.6, 0.6, 6]);
+        placa("RoyalBlue", [-22.5, HC_Y + HC_T - 1.6, -32.2], [45, 1.6, 20]);
+        for (cx = [-15, -4, 11]) color("Black") translate([cx, HC_Y, -28]) cube([5, HC_T - 1.6, 9]);   // CIs de tras
+        for (sx = [-13.5, 13.5]) color("Silver") translate([sx, HC_Y + HC_T, -22.2]) rotate([-90, 0, 0]) cylinder(d = 16, h = 12);
+        for (i = [0:3]) color("Gold") translate([-3.8 + i*2.54, HC_Y + 0.8, -38]) cube([0.6, 0.6, 6]);
     }
 
     // Modulo generico (som KY-038, vibracao SW-420, comparador do FSR): M3 em cima, abracadeira embaixo
@@ -635,13 +650,23 @@ module vis_ultrassom() {
     color("Gainsboro") translate([-45, -WT, -HW]) cube([90, WT, HW]);
     color("SteelBlue") suporte_ultrassom_inst();
     translate([0, 0, 40]) {
-        placa("RoyalBlue", [-22.5, 6.3, -32.2], [45, 1.6, 20]);
-        for (sx = [-13.5, 13.5]) color("Silver") translate([sx, 7.9, -22.2]) rotate([-90, 0, 0]) cylinder(d = 16, h = 12);
-        for (i = [0:3]) color("Gold") translate([-3.8 + i*2.54, 7, -38]) cube([0.6, 0.6, 6]);
+        placa("RoyalBlue", [-22.5, HC_Y + HC_T - 1.6, -32.2], [45, 1.6, 20]);
+        for (cx = [-15, -4, 11]) color("Black") translate([cx, HC_Y, -28]) cube([5, HC_T - 1.6, 9]);   // CIs de tras
+        for (sx = [-13.5, 13.5]) color("Silver") translate([sx, HC_Y + HC_T, -22.2]) rotate([-90, 0, 0]) cylinder(d = 16, h = 12);
+        for (i = [0:3]) color("Gold") translate([-3.8 + i*2.54, HC_Y + 0.8, -38]) cube([0.6, 0.6, 6]);
     }
     color("Red") translate([0, 30, 20]) rotate([180, 0, 0]) { cylinder(d = 2.5, h = 22); translate([0, 0, 22]) cylinder(d1 = 7, d2 = 0, h = 8); }
 }
 if (part == "vis_ultrassom") rotate([0, 0, 180]) vis_ultrassom();
+
+// corte visto de cima, na altura do meio da placa: canal, batentes e folgas
+if (part == "corte_ultrassom") {
+    color("SteelBlue") projection(cut = true) translate([0, 0, 22]) suporte_ultrassom_inst();
+    color("Gainsboro") translate([-30, -WT]) square([60, WT]);
+    color("RoyalBlue") translate([-22.5, HC_Y + HC_T - 1.6]) square([45, 1.6]);
+    for (cx = [-15, -4, 11]) color("Black") translate([cx, HC_Y]) square([5, HC_T - 1.6]);
+    for (sx = [-13.5, 13.5]) color("Silver") translate([sx - 8, HC_Y + HC_T]) square([16, 12]);
+}
 
 // =====================================================================
 //  KITS DE PAREDES EM PE (8 paredes por mesa, ligadas por pontes finas)
@@ -660,3 +685,106 @@ module kit_paredes(L, tipos, p) {
 }
 if (part == "kit_paredes_internas") kit_paredes(L_INT, ["lisa","lisa","lisa","lisa","lisa","lisa","lisa","lisa"], 10);
 if (part == "kit_paredes_externas") kit_paredes(L_EXT, ["porta","janela","porta","janela","porta","janela","porta","janela"], 13);
+// meio kit = paredes de 2 comodos (ex.: Z1 + Z2), para quem tem pouco filamento no rolo
+if (part == "kit_paredes_internas_meio") kit_paredes(L_INT, ["lisa","lisa","lisa","lisa"], 10);
+if (part == "kit_paredes_externas_meio") kit_paredes(L_EXT, ["porta","janela","porta","janela"], 13);
+
+// =====================================================================
+//  DIAGRAMAS DE MONTAGEM (so para conferir): montado a esquerda,
+//  explodido a direita, setas vermelhas = sentido de encaixe
+// =====================================================================
+module seta(p, dir, len = 18) color("Red") translate(p)
+    rotate(dir == "-y" ? [90, 0, 0] : dir == "+y" ? [-90, 0, 0] : dir == "-z" ? [180, 0, 0] : [0, 0, 0]) {
+        cylinder(d = 1.6, h = len - 5); translate([0, 0, len - 5]) cylinder(d1 = 5, d2 = 0, h = 5);
+    }
+module parede_vis(w) color("Gainsboro") translate([-w/2, -WT, -HW + 30]) cube([w, WT, HW - 30]);
+module m3(p, rot = [-90, 0, 0], l = 10) color("Silver") translate(p) rotate(rot) {
+    cylinder(d = 5.5, h = 2.5); translate([0, 0, -l]) cylinder(d = 3, h = l);
+}
+
+// PIR: placa nos 2 pinos (M2 ou ponta amassada), capuz por pressao na lente
+module pir_placa(dy) translate([0, dy, 0]) {
+    difference() {
+        placa("ForestGreen", [-16, 19.1, -32], [32, 1.6, 24]);
+        for (sx = [-14, 14]) translate([sx, 18, -20]) rotate([-90, 0, 0]) cylinder(d = 2.2, h = 4);
+    }
+    color("White") translate([0, 20.7, -20]) rotate([-90, 0, 0]) { cylinder(d = 23, h = 4); translate([0, 0, 4]) sphere(d = 22); }
+    color("Black") translate([-8, 15.5, -31]) cube([16, 3.6, 4]);          // conector atras
+    color("Orange") for (sx = [-9, 9]) translate([sx, 13, -12]) rotate([-90, 0, 0]) cylinder(d = 5, h = 6);   // potenciometros atras
+}
+module mont_pir() {
+    parede_vis(60); color("SteelBlue") suporte_pir_inst(); pir_placa(0);
+    color("Orange", 0.6) translate([0, 20.7, -20]) rotate([-90, 0, 0]) capuz_pir();
+    translate([-75, 0, 0]) {
+        parede_vis(60); color("SteelBlue") suporte_pir_inst(); pir_placa(30);
+        for (sx = [-14, 14]) color("Silver") translate([sx, 62, -20]) rotate([90, 0, 0]) { cylinder(d = 3.8, h = 1.5); cylinder(d = 2, h = 8); }
+        color("Orange", 0.6) translate([0, 95, -20]) rotate([-90, 0, 0]) capuz_pir();
+        seta([0, 85, -2], "-y", 16); seta([-14, 52, -6], "-y", 16); seta([14, 52, -6], "-y", 16);
+    }
+}
+
+// Modulo (SW-420 / KY-038 / LM393): M3 no ressalto + abracadeira embaixo
+module modulo_placa(dy) translate([0, dy, 0]) {
+    difference() {
+        placa("RoyalBlue", [-7, 7.1, -50], [14, 1.6, 34]);
+        translate([0, 6, -20]) rotate([-90, 0, 0]) cylinder(d = 3.2, h = 4);
+    }
+    color("DeepSkyBlue") translate([-3, 8.7, -40]) cube([6, 4, 6]);            // potenciometro
+    for (i = [0:2]) color("Gold") translate([-2.8 + i*2.54, 7.6, -56]) cube([0.6, 0.6, 6]);
+}
+module mont_modulo() {
+    parede_vis(50); color("SteelBlue") suporte_modulo_inst(); modulo_placa(0);
+    m3([0, 8.7, -20]);
+    color("Black") difference() { translate([-14.5, -0.5, -29.6]) cube([29, 10.2, 3.2]); translate([-12.8, 0.6, -31]) cube([25.6, 8.2, 6]); }
+    translate([-65, 0, 0]) {
+        parede_vis(50); color("SteelBlue") suporte_modulo_inst(); modulo_placa(22);
+        m3([0, 45, -20]); seta([0, 42, -4], "-y", 14);
+        color("Black") translate([-14.5, 40, -29.6]) cube([29, 1.2, 3.2]);
+        seta([-8, 38, -36], "-y", 14);
+    }
+}
+
+// Tapete FSR: base aparafusada no piso, FSR no rebaixo, tampa solta por cima
+module mont_fsr() {
+    color("WhiteSmoke") translate([-40, -40, -3]) cube([170, 80, 3]);
+    color("SteelBlue") tapete_fsr_base();
+    color("Black") translate([0, 0, 4.3]) cylinder(d = 18.3, h = 0.4);
+    color("Black") translate([-3, -40, 4.3]) cube([6, 40, 0.4]);
+    color("LightSteelBlue") translate([0, 0, 2.6 + 4.6]) tapete_fsr_tampa();
+    translate([90, 0, 0]) {
+        color("SteelBlue") tapete_fsr_base();
+        for (sx = [-20, 20], sy = [-20, 20]) m3([sx, sy, 5], [0, 0, 0], 12);
+        color("Black") translate([0, 0, 22]) cylinder(d = 18.3, h = 0.4);
+        color("Black") translate([-3, -40, 22]) cube([6, 40, 0.4]);
+        color("LightSteelBlue", 0.85) translate([0, 0, 45]) tapete_fsr_tampa();
+        seta([0, 0, 40], "-z", 14); seta([0, 0, 19], "-z", 12); seta([-20, -20, 20], "-z", 10);
+    }
+}
+
+// Reed MC-38: sensor no berco do batente, ima na porta (fita dupla-face)
+module mont_reed() {
+    vis_porta();
+}
+
+// ESP32: placa com os pinos para baixo, antena sob a trava, USB sobre o apoio
+module esp_placa(dz) translate([0, 0, dz]) {
+    placa("DimGray", [-ESP_L/2, -14, ESP_H], [ESP_L, 28, ESP_T]);
+    color("Silver") translate([-ESP_L/2 + 1, -9, ESP_H + ESP_T]) cube([18, 18, 3]);
+    color("Silver") translate([ESP_L/2 - 6, -4, ESP_H + ESP_T]) cube([7, 8, 3]);
+    for (sy = [-12.7, 12.7], i = [0:18]) color("Gold") translate([-ESP_L/2 + 4 + i*2.54, sy, ESP_H - 8]) cube([0.6, 0.6, 8]);
+}
+module mont_esp32() {
+    color("WhiteSmoke") translate([-45, -25, -3]) cube([210, 50, 3]);
+    color("SteelBlue") berco_esp32(); esp_placa(0);
+    for (sx = [-20, 20]) m3([sx, 0, 3], [0, 0, 0], 6);
+    translate([105, 0, 0]) {
+        color("SteelBlue") berco_esp32(); esp_placa(30);
+        color("Red") translate([-ESP_L/2 - 2, 0, ESP_H + 31]) rotate([0, 135, 0]) { cylinder(d = 1.6, h = 22); translate([0, 0, 22]) cylinder(d1 = 5, d2 = 0, h = 5); }
+        seta([ESP_L/2 - 4, 0, ESP_H + 46], "-z", 16);
+    }
+}
+if (part == "mont_pir")    rotate([0, 0, 180]) mont_pir();
+if (part == "mont_modulo") rotate([0, 0, 180]) mont_modulo();
+if (part == "mont_fsr")    mont_fsr();
+if (part == "mont_reed")   mont_reed();
+if (part == "mont_esp32")  mont_esp32();

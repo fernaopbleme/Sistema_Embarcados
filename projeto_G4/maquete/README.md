@@ -30,6 +30,7 @@ Os arquivos `parede_*.stl` avulsos continuam na pasta, para reimprimir uma pared
 | piso_Z1 … piso_Z4 | 1 de cada | PLA | 199,4 × 199,4 mm. Piso na mesa, pilares para cima, sem suporte |
 | kit_paredes_internas | 1 | PLA | as 8 paredes internas em pé, ligadas por pontes finas; aba de 5 mm |
 | kit_paredes_externas | 1 | PLA | as 4 com porta e as 4 com janela em pé; aba de 5 mm |
+| kit_paredes_*_meio | opcional | PLA | metade de cada kit (paredes de 2 cômodos, cerca de 350 g os dois juntos), para quando o rolo não tem os 700 g do kit inteiro |
 | porta | 4 | PLA | face interna na mesa |
 | hub + tampa_hub | 1 + 1 | PLA | hub em pé |
 | base_eletronica, base_potencia | 1 + 1 | PLA | módulos da casa de máquinas |
@@ -101,8 +102,9 @@ O orçamento está no limite. Se faltar pino, serialize o barramento DADOS.
 
 ## 5.1 Como montar cada sensor no suporte
 
-Prévias: `previa_sensores.png` (todos), `previa_ultrassom.png` (ultrassom de perto) e
+Prévias: `previa_sensores.png` (todos), `previa_ultrassom.png` e `previa_ultrassom_corte.png` (ultrassom de perto) e
 `previa_barreira_placas.png` (laser + LDR na parede da porta).
+Passo a passo com desenho montado e explodido: pasta `montagem/` (PIR, módulos, FSR, reed e ESP32).
 
 **Todos os suportes (o clipe).** A peça sai deitada da impressora. Em pé, a parte de cima é uma "ponte"
 que apoia no topo da parede, a aba curta fica do lado de fora e a placa comprida do lado de dentro do
@@ -111,7 +113,7 @@ cômodo. Ela desce por cima de qualquer parede e não precisa de cola.
 | Sensor | Suporte | Como montar |
 |---|---|---|
 | PIR HC-SR501 (Z1) | `suporte_pir` + `capuz_pir` | A placa vai na frente dos 2 pinos, com a lente para o cômodo. Os furos da placa (a 28 mm) entram nos pinos: use parafuso M2 ou aqueça a ponta do pino com o ferro e amasse. Jumpers e potenciômetros ficam para trás, no espaço de 16 mm. O capuz entra por pressão na lente e estreita o campo de visão para não pegar o cômodo vizinho. |
-| Ultrassom HC-SR04 (Z4) | `suporte_ultrassom` | Segure a placa com os "olhos" para o cômodo e os 4 pinos para baixo. Desça por cima, entre os dois trilhos, até apoiar na prateleira. Os pinos passam pelo rasgo da prateleira e os jumpers se ligam por baixo. Não precisa de parafuso. |
+| Ultrassom HC-SR04 (Z4) | `suporte_ultrassom` (v2) | Segure a placa com os "olhos" para o cômodo e os 4 pinos para baixo. Desça por cima, entre os dois trilhos, até apoiar na prateleira. As bordas da placa correm num canal de 3,6 mm (placa + soldas + CIs de trás), que só toca 1 mm da borda por trás, e atrás dela fica tudo livre. Os pinos passam pelo rasgo da prateleira e os jumpers se ligam por baixo. Não precisa de parafuso. Corte visto de cima: `previa_ultrassom_corte.png`. Se ainda travar, aumente `HC_T` no `.scad`. |
 | Vibração SW-420 (Z1), som KY-038 (Z2), comparador LM393 do FSR (Z4) | `suporte_modulo` (um para cada) | Parafuso M3 pelo furo da placa no ressalto do suporte (o parafuso abre a rosca no plástico). A placa fica pendurada, com os pinos para baixo e o potenciômetro para o cômodo. Uma abraçadeira passa pelos 2 rasgos de baixo e prende a placa. |
 | Laser KY-008 (Z3) | `suporte_laser` | A placa deita na cavidade da prateleira, com a cabeça do laser no furo. A abraçadeira passa pelos 2 rasgos. Vai de um lado da porta. |
 | Módulo LDR (Z3) | `suporte_ldr` | A placa fica em pé, encostada na aleta, com o LDR para o lado do laser e os pinos para cima. Um M3 no rasgo vertical permite subir ou descer 2,5 mm até o feixe cair no tubo. Vai do outro lado da porta. |
