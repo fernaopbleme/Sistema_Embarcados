@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../estados.dart';
@@ -25,8 +26,11 @@ class _TelaPainelState extends State<TelaPainel> {
   late final Stream<List<Map<String, dynamic>>> _ia = _db.from('ia_config').stream(primaryKey: ['id']);
   final _gravador = Gravador();
   bool _enviando = false;
-  bool _ouvindo = false;
-  bool _pensando = false;
+  bool _ouvindo = false;     // gravando
+  bool _segurando = false;   // dedo (ou mouse) no botão
+  bool _cancelar = false;    // arrastou para longe: soltar cancela
+  bool _pensando = false;    // esperando a IA
+  Offset _ondeApertou = Offset.zero;
 
   @override
   void dispose() {
@@ -74,25 +78,52 @@ class _TelaPainelState extends State<TelaPainel> {
   }
 
   // ------------------------------------------------------------------ voz
-  Future<void> _microfone() async {
+  // Como áudio de WhatsApp: segure para falar, solte para enviar, arraste para longe para cancelar.
+  Future<void> _apertou(PointerDownEvent e) async {
+    if (_enviando || _pensando || _ouvindo) return;
     final aviso = ScaffoldMessenger.of(context);
-    if (!_ouvindo) {
-      final ok = await _gravador.comecar(aoEstourar: () {
-        if (_ouvindo) _microfone();                  // passou de 8 s: para sozinho
-      });
-      if (!ok) {
-        aviso.showSnackBar(const SnackBar(content: Text('Sem permissão para usar o microfone.')));
-        return;
-      }
-      setState(() => _ouvindo = true);
+    HapticFeedback.mediumImpact();
+    _segurando = true;
+    _cancelar = false;
+    _ondeApertou = e.position;
+    final ok = await _gravador.comecar(aoEstourar: _soltou);   // 8 s: envia sozinho
+    if (!ok) {
+      _segurando = false;
+      aviso.showSnackBar(const SnackBar(content: Text('Permita o microfone e segure o botão de novo.')));
       return;
     }
+    if (!_segurando) {                               // soltou antes de começar (ex.: pedido de permissão)
+      await _gravador.parar();
+      aviso.showSnackBar(const SnackBar(content: Text('Segure o botão enquanto fala.')));
+      return;
+    }
+    setState(() => _ouvindo = true);
+  }
+
+  void _moveu(PointerMoveEvent e) {
+    final longe = (e.position - _ondeApertou).distance > 90;
+    if (_ouvindo && longe != _cancelar) setState(() => _cancelar = longe);
+  }
+
+  Future<void> _soltou([PointerEvent? _]) async {
+    _segurando = false;
+    if (!_ouvindo) return;
+    final aviso = ScaffoldMessenger.of(context);
     final audio = await _gravador.parar();
-    setState(() => _ouvindo = false);
-    if (audio.length < 16000) {                      // menos de meio segundo de fala
-      aviso.showSnackBar(const SnackBar(content: Text('Não ouvi nada. Toque, fale e toque de novo.')));
+    final cancelou = _cancelar;
+    setState(() {
+      _ouvindo = false;
+      _cancelar = false;
+    });
+    if (cancelou) {
+      aviso.showSnackBar(const SnackBar(content: Text('Comando cancelado.')));
       return;
     }
+    if (audio.length < 19200) {                      // menos de 0,6 s de fala
+      aviso.showSnackBar(const SnackBar(content: Text('Segure o botão enquanto fala e solte no fim.')));
+      return;
+    }
+    HapticFeedback.lightImpact();
     await _interpretar({'audio_base64': base64Encode(audio), 'mime': 'audio/wav'});
   }
 
@@ -117,7 +148,10 @@ class _TelaPainelState extends State<TelaPainel> {
     if (texto != null && texto.trim().isNotEmpty) await _interpretar({'texto': texto.trim()});
   }
 
-  /// Manda a fala (ou o texto) para a IA, mostra o que ela entendeu e só executa com o OK do morador.
+  /// Confiança mínima para executar a fala direto, sem perguntar.
+  static const _confiancaDireta = 0.75;
+
+  /// Manda a fala (ou o texto) para a IA e executa o comando que ela entendeu.
   Future<void> _interpretar(Map<String, dynamic> corpo) async {
     final aviso = ScaffoldMessenger.of(context);
     setState(() => _pensando = true);
@@ -143,15 +177,27 @@ class _TelaPainelState extends State<TelaPainel> {
           content: Text('Ouvi "$ouvido", mas não é um comando. ${r['motivo'] ?? ''}'.trim())));
       return;
     }
+    // Como um áudio de WhatsApp: soltou o botão, o comando vai. Numa emergência não dá tempo de
+    // confirmar (pânico, ou desarmar um alarme falso). Só pergunta quando a IA não tem certeza.
+    final confianca = (r['confianca'] as num? ?? 0).toDouble();
+    if (confianca >= _confiancaDireta) {
+      aviso.showSnackBar(SnackBar(
+        backgroundColor: acao == 'DISPARAR' ? Colors.red : null,
+        duration: const Duration(seconds: 3),
+        content: Text('Ouvi "$ouvido" → ${descreverComando(acao, zona)}'),
+      ));
+      await _comando(acao, zona: zona, origem: 'voz', detalhe: ouvido);
+      return;
+    }
     final confirmou = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
         icon: const Icon(Icons.record_voice_over),
         title: Text(descreverComando(acao, zona)),
-        content: Text('Ouvi: "$ouvido"\nConfiança: ${((r['confianca'] as num? ?? 0) * 100).round()}%'),
+        content: Text('Ouvi: "$ouvido"\nNão tenho certeza (${(confianca * 100).round()}%). Executo?'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Confirmar')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Executar')),
         ],
       ),
     );
@@ -198,7 +244,23 @@ class _TelaPainelState extends State<TelaPainel> {
                 subtitle: Text('Atraso: ${central?['atraso_s'] ?? '-'} s · ${dataHora(central?['ts'])}'),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
+            _BotaoVoz(
+              ouvindo: _ouvindo,
+              cancelar: _cancelar,
+              pensando: _pensando,
+              bloqueado: _enviando,
+              aoApertar: _apertou,
+              aoMover: _moveu,
+              aoSoltar: _soltou,
+            ),
+            Align(
+              child: TextButton.icon(
+                onPressed: ocupado || _ouvindo ? null : _digitar,
+                icon: const Icon(Icons.keyboard, size: 18),
+                label: const Text('ou digite um comando'),
+              ),
+            ),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -222,32 +284,6 @@ class _TelaPainelState extends State<TelaPainel> {
               ],
             ),
             const SizedBox(height: 8),
-            // comando por voz: toque para falar, toque de novo para enviar
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    style: _ouvindo ? FilledButton.styleFrom(backgroundColor: Colors.red) : null,
-                    onPressed: _enviando || _pensando ? null : _microfone,
-                    icon: _pensando
-                        ? const SizedBox(
-                            width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                        : Icon(_ouvindo ? Icons.stop : Icons.mic),
-                    label: Text(_pensando
-                        ? 'Entendendo...'
-                        : _ouvindo
-                            ? 'Ouvindo... toque para enviar'
-                            : 'Falar um comando'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                IconButton.outlined(
-                  tooltip: 'Digitar um comando',
-                  onPressed: ocupado || _ouvindo ? null : _digitar,
-                  icon: const Icon(Icons.keyboard),
-                ),
-              ],
-            ),
             const SizedBox(height: 16),
             Text('Zonas', style: texto.titleMedium),
             for (var n = 1; n <= 4; n++)
@@ -263,6 +299,89 @@ class _TelaPainelState extends State<TelaPainel> {
           ],
         );
       },
+    );
+  }
+}
+
+/// Botão grande de voz: segure para falar, solte para enviar (como um áudio de WhatsApp).
+class _BotaoVoz extends StatelessWidget {
+  final bool ouvindo, cancelar, pensando, bloqueado;
+  final void Function(PointerDownEvent) aoApertar;
+  final void Function(PointerMoveEvent) aoMover;
+  final void Function(PointerEvent) aoSoltar;
+  const _BotaoVoz({
+    required this.ouvindo,
+    required this.cancelar,
+    required this.pensando,
+    required this.bloqueado,
+    required this.aoApertar,
+    required this.aoMover,
+    required this.aoSoltar,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cores = Theme.of(context).colorScheme;
+    final desligado = pensando || bloqueado;
+    final cor = cancelar
+        ? Colors.grey.shade600
+        : ouvindo
+            ? Colors.red
+            : desligado
+                ? cores.secondary
+                : cores.primary;
+    final (icone, titulo, dica) = cancelar
+        ? (Icons.close, 'Solte para cancelar', 'volte o dedo para o botão para enviar')
+        : ouvindo
+            ? (Icons.mic, 'Ouvindo...', 'solte para enviar · arraste para longe para cancelar')
+            : pensando
+                ? (Icons.hourglass_top, 'Entendendo...', 'a IA está interpretando a sua fala')
+                : (Icons.mic_none, 'Segure para falar', 'ex.: "desligar a zona 1" ou "socorro"');
+    return Semantics(
+      button: true,
+      label: 'Comando de voz. $titulo',
+      // segura o arrasto vertical para a lista não rolar enquanto o dedo está no botão
+      child: GestureDetector(
+        onVerticalDragStart: (_) {},
+        onVerticalDragUpdate: (_) {},
+        onVerticalDragEnd: (_) {},
+        child: Listener(
+          onPointerDown: desligado ? null : aoApertar,
+          onPointerMove: aoMover,
+          onPointerUp: aoSoltar,
+          onPointerCancel: aoSoltar,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            height: ouvindo ? 150 : 130,
+            decoration: BoxDecoration(
+              color: cor,
+              borderRadius: BorderRadius.circular(28),
+              boxShadow: ouvindo ? [BoxShadow(color: Colors.red.withValues(alpha: 0.4), blurRadius: 24)] : null,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                pensando
+                    ? const SizedBox(width: 48, height: 48, child: CircularProgressIndicator(strokeWidth: 4))
+                    : Icon(icone, size: 64, color: Colors.white),
+                const SizedBox(width: 16),
+                Flexible(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(titulo,
+                          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                              color: Colors.white, fontWeight: FontWeight.bold)),
+                      Text(dica, style: const TextStyle(color: Colors.white70)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

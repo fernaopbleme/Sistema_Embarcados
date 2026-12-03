@@ -17,8 +17,9 @@
 --    O FPGA responde CMD_OK (1 aceito / 0 recusado) e sobe CMD_ACK;
 --    a ESP solta as linhas; o FPGA solta CMD_ACK.
 --    ISOLAR/REATIVAR: mascara iso_out (a zona so vigia com a chave ligada E sem isolamento).
---    DISPARAR: so com a central armada (ARMADO, ATRASO ou ALARME); fica em 1 ate o desarme
---    e leva a unidade_controle direto ao ALARME, sem esperar o atraso (usado pela IA).
+--    DISPARAR: sempre aceito (panico por voz). Arma, se a central estiver desarmada, e leva a
+--    unidade_controle direto ao ALARME, sem atraso; fica em 1 ate o desarme. A IA so o usa
+--    com a central armada (quem confere e o backend).
 -- 3) seg (arme): registrador unico. Arma com borda de subida da chave SW0
 --    ou ARM_REQ, so se a central esta desarmada e todas as zonas prontas.
 --    Desarma com borda de descida da SW0 ou DISARM_REQ (sempre aceito).
@@ -86,7 +87,6 @@ architecture Behavioral of interface_esp is
     signal seg_reg  : std_logic := '0';
     signal iso_reg  : std_logic_vector(4 downto 1) := (others => '0');
     signal disp_reg : std_logic := '0';
-    signal central_armada : std_logic;
     signal sw_ant   : std_logic := '0';
 begin
 
@@ -104,7 +104,6 @@ atual(9)  <= '0' & atraso_idx;
 atual(10) <= wdt_cont;
 
 codigo <= x2 & r2 & d2 & m2;   -- {EXT, REC, DISARM, ARM}
-central_armada <= '1' when central_cod = "010" or central_cod = "011" or central_cod = "100" else '0';
 
 process(clk)
 begin
@@ -258,10 +257,8 @@ begin
                                 if desarmada = '1' then
                                     ack_out <= '1'; esp_cmd_ok <= '1';
                                 end if;
-                            when "0111" =>              -- DISPARAR (IA): so armada
-                                if central_armada = '1' and seg_reg = '1' then
-                                    disp_reg <= '1'; esp_cmd_ok <= '1';
-                                end if;
+                            when "0111" =>              -- DISPARAR (panico / IA): sempre
+                                seg_reg <= '1'; disp_reg <= '1'; esp_cmd_ok <= '1';
                             when "1000" | "1001" | "1010" | "1011" =>   -- REATIVAR zona
                                 iso_reg(to_integer(unsigned(codigo(1 downto 0))) + 1) <= '0';
                                 esp_cmd_ok <= '1';
