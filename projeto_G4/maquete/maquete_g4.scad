@@ -40,6 +40,9 @@ L_INT = T - N - 2*P + 2*PD - 2*CL;   // parede interna  (148.8)
 HUB   = 2*N + GAP - 2*CL;            // lado do hub     (72.0)
 
 // chave borboleta (encaixe entre modulos, entra por cima)
+// CHAVE = false: modulos so encostados lado a lado, sem recorte nas bordas (escolha do grupo,
+// 04/12: os recortes deixavam a maquete feia). true volta os encaixes.
+CHAVE = false;
 KN = 5; KW = 8; KD = 10; KC = 0.15;
 SOCK_L = [T/2 - 40, T/2 + 40];       // posicoes nas bordas de 199.4
 SOCK_S = [MD/2 - 30, MD/2 + 30];     // posicoes nas bordas de 139.4
@@ -75,7 +78,7 @@ module key2d()
     polygon([[-(KD + GAP/2), -KW], [-GAP/2, -KN], [GAP/2, -KN], [KD + GAP/2, -KW],
              [KD + GAP/2, KW], [GAP/2, KN], [-GAP/2, KN], [-(KD + GAP/2), KW]]);
 
-module place_sockets(W, H, sx, sy) {
+module place_sockets(W, H, sx, sy) if (CHAVE) {
     for (s = sx) { translate([s, 0]) rotate(90) children(); translate([s, H]) rotate(-90) children(); }
     for (s = sy) { translate([0, s]) children(); translate([W, s]) rotate(180) children(); }
 }
@@ -88,7 +91,8 @@ function far(p, list, d) = min([for (c = list) norm(p - c)]) > d;
 CABLE_R = [[52, 52], [T/2, 42], [42, T/2], [T/2, T - 42], [T - 42, T/2], [T - 45, T - 45]];
 GRID_R  = [for (x = [30:20:170]) for (y = [30:20:170])
               if (!(x < N + P + 14 && y < N + P + 14) && far([x, y], CABLE_R, 11)) [x, y]];
-FEET_R  = [[66, 16], [T/2, 16], [T - 16, 16], [16, 66], [16, T/2], [16, T - 16],
+// pes longe dos encaixes da chave (x ou y entre 51,6 e 67,9 / 131,6 e 147,9 nas bordas)
+FEET_R  = [[78, 16], [T/2, 16], [T - 16, 16], [16, 78], [16, T/2], [16, T - 16],
            [T/2, T - 16], [T - 16, T - 16], [T - 16, T/2], [T/2, T/2]];
 POSTS_R = [[T - P, T - P], [T - P, 0], [0, T - P], [N, 0], [0, N]];
 // linhas de centro das paredes, sentido com o lado externo a esquerda
@@ -113,9 +117,13 @@ module room_deck2d() difference() {
 
 module piso_body(z) union() {
     linear_extrude(DK) room_deck2d();
-    for (w = WALLS_R) {
-        along(w,  SLOT/2,          RAIL_W, DK + RAIL_H);
-        along(w, -SLOT/2 - RAIL_W, RAIL_W, DK + RAIL_H);
+    difference() {                      // trilhos da parede, abertos em cima de cada encaixe da chave
+        for (w = WALLS_R) {
+            along(w,  SLOT/2,          RAIL_W, DK + RAIL_H);
+            along(w, -SLOT/2 - RAIL_W, RAIL_W, DK + RAIL_H);
+        }
+        translate([0, 0, DK - 0.5]) linear_extrude(RAIL_H + 2)
+            place_sockets(T, T, SOCK_L, SOCK_L) offset(delta = 1) socket2d();
     }
     difference() {
         for (p = POSTS_R) translate([p[0], p[1], 0]) cube([P, P, DK + HW]);
@@ -788,3 +796,9 @@ if (part == "mont_modulo") rotate([0, 0, 180]) mont_modulo();
 if (part == "mont_fsr")    mont_fsr();
 if (part == "mont_reed")   mont_reed();
 if (part == "mont_esp32")  mont_esp32();
+
+// conferencia: o que sobra do piso em cima dos encaixes (deve ser vazio)
+if (part == "teste_encaixe_livre") intersection() {
+    piso_body(1);
+    translate([0, 0, DK + 0.05]) linear_extrude(HW) place_sockets(T, T, SOCK_L, SOCK_L) socket2d();
+}

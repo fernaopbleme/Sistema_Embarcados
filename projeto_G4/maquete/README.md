@@ -27,7 +27,7 @@ Os arquivos `parede_*.stl` avulsos continuam na pasta, para reimprimir uma pared
 
 | Arquivo | Qtd | Material | Observação |
 |---|---|---|---|
-| piso_Z1 … piso_Z4 | 1 de cada | PLA | 199,4 × 199,4 mm. Piso na mesa, pilares para cima, sem suporte |
+| piso_Z1 … piso_Z4 | 1 de cada | PLA | 199,4 × 199,4 mm. Piso na mesa, pilares para cima, sem suporte. **v3 (04/12)**: sem os recortes da chave nas bordas (módulos encostados) e 2 pés afastados das bordas. Os pisos impressos antes funcionam igual: os recortes só ficam vazios |
 | kit_paredes_internas | 1 | PLA | as 8 paredes internas em pé, ligadas por pontes finas; aba de 5 mm |
 | kit_paredes_externas | 1 | PLA | as 4 com porta e as 4 com janela em pé; aba de 5 mm |
 | kit_paredes_*_meio | opcional | PLA | metade de cada kit (paredes de 2 cômodos, cerca de 350 g os dois juntos), para quando o rolo não tem os 700 g do kit inteiro |
@@ -37,7 +37,7 @@ Os arquivos `parede_*.stl` avulsos continuam na pasta, para reimprimir uma pared
 | isolador_cerca | 24 | PLA | 3 por parede externa |
 | placa_cerca | 2 | PLA | "CERCA ELÉTRICA", por fora, nas paredes com janela do Z3 e do Z4 |
 | bandeja_basys | 1 | PLA | Basys 3 a 8 mm do piso, sai inteira com a placa |
-| chave | 16 | PLA | 14 encaixes + 2 reservas |
+| chave | opcional | PLA | **não usada desde 04/12**: os módulos ficam só encostados lado a lado (`CHAVE = false` no `.scad`, que tira os recortes das bordas). Para voltar aos encaixes, `CHAVE = true` |
 | pe | 54 | PLA | 10 por cômodo + 7 por módulo. Cole feltro ou EVA embaixo, pelo menos no Z1, para o SW-420 não disparar com batidas na mesa |
 | suporte_pir + capuz_pir | 1 + 1 | PLA | Z1 |
 | suporte_modulo | 3 | PLA | SW-420 (Z1), KY-038 (Z2) e LM393 do FSR (Z4) |
