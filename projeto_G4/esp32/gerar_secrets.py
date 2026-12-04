@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """gerar_secrets.py — G4
-Monta esp32/alarme_g4/secrets.h a partir do .env (projeto_G4/.env) e do certificado do EMQX,
+Monta esp32/alarme_g4/secrets.h (e o mesmo em esp32/ponte_nuvem_g4/) a partir do .env (projeto_G4/.env) e do certificado do EMQX,
 para não precisar copiar senha e certificado à mão (e errar uma aspa).
 
 Uso (da pasta projeto_G4):   python3 esp32/gerar_secrets.py
@@ -21,7 +21,9 @@ import sys
 AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.dirname(AQUI)
 ENV = os.path.join(RAIZ, ".env")
-SAIDA = os.path.join(AQUI, "alarme_g4", "secrets.h")
+# o mesmo arquivo serve para os dois firmwares (repositorio e ponte do project_G4)
+SAIDAS = [os.path.join(AQUI, pasta, "secrets.h") for pasta in ("alarme_g4", "ponte_nuvem_g4")
+          if os.path.isdir(os.path.join(AQUI, pasta))]
 
 
 def ler_env(caminho):
@@ -93,9 +95,10 @@ static const char MQTT_CA_CERT[] = R"PEM(
 {ca}
 )PEM";
 """
-    with open(SAIDA, "w", encoding="utf-8") as f:
-        f.write(conteudo)
-    print(f"secrets.h criado: {SAIDA}")
+    for saida in SAIDAS:
+        with open(saida, "w", encoding="utf-8") as f:
+            f.write(conteudo)
+        print(f"secrets.h criado: {saida}")
     print(f"  Wi-Fi: {env['WIFI_SSID']} (senha com {len(env['WIFI_SENHA'])} caracteres)")
     print(f"  MQTT:  {host}:{porta} como {env.get('ESP_MQTT_USUARIO') or 'g4-esp32'}")
     print(f"  CA:    {caminho_ca}")

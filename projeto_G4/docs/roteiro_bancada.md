@@ -1,5 +1,9 @@
 # Roteiro de bancada: integração FPGA + ESP32 — G4
 
+> **Atenção:** este roteiro é da FPGA `fpga/src` (central_g4_top) com o firmware `esp32/alarme_g4`. A placa
+> está com o **project_G4** (block design do Léo e do Rafael). Para ele, use a ponte
+> `esp32/ponte_nuvem_g4` e a `mef_central` v2 de `fpga/project_G4` (veja o README dessa pasta).
+
 Tudo o que dá para fazer em casa vem primeiro. Na faculdade sobra sintetizar, gravar, ligar os fios e
 testar na ordem abaixo. Em cada passo: o que fazer, o que deve acontecer e o que conferir se não acontecer.
 
