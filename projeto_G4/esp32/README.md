@@ -45,7 +45,7 @@ Quem preferir VS Code: o `platformio.ini` desta pasta faz o mesmo com o Platform
 
 ## Ligações
 
-A tabela completa de pinos está em `docs/protocolo_fpga_esp.md`, seção 2. Resumo: GND comum, resistor de
+A tabela completa de pinos está em `docs/protocolo_fpga_esp.md`, seção 2, e o passo a passo de bancada em `docs/roteiro_bancada.md`. Resumo: GND comum, resistor de
 330 Ω em série em cada fio, e o EN da ESP ligado ao pino JXADC7 do Basys (o FPGA só puxa para 0 para
 reiniciar a ESP).
 
