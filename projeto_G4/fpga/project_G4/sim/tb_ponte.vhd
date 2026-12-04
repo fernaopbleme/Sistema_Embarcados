@@ -1,4 +1,4 @@
--- Testbench: a ESP32 da ponte conversando com o project_G4.
+-- Testbench: a ESP32 da ponte conversando com o top_g4 (o project_G4 inteiro, tempos curtos).
 -- G_V2 = false: mef_central original (so relata). G_V2 = true: versao 2 (confere tudo).
 library IEEE;
 use IEEE.STD_LOGIC_1164.ALL;
@@ -17,13 +17,16 @@ architecture tb of tb_ponte is
     signal zona_sel, atraso_sel : std_logic_vector(1 downto 0) := "00";
     signal teste_in, forca_a_in, forca_b_in, falha_inj_in, tcorr_sel : std_logic := '0';
     signal btn_arm, btn_ack : std_logic := '0';
-    signal pir, vib, mic, reed, toq, opt, forca, echo : std_logic := '0';
+    signal pir, vib, mic, reed, toq, forca, echo : std_logic := '0';
+    signal opt : std_logic := '1';                -- laser chegando no receptor (feixe inteiro)
     signal trig, sir, cm1, cm2 : std_logic;
     signal led_al, led_deg : std_logic_vector(3 downto 0);
     signal arm_req, dis_req, hb, ack : std_logic := '0';
     signal cmd_ack, cmd_ok, rst_en, req, armada, disparo, modo_deg : std_logic;
     signal dados : std_logic_vector(3 downto 0);
-    signal ea1, ea2, ea3, ea4 : std_logic_vector(2 downto 0);
+    signal seg7 : std_logic_vector(6 downto 0);
+    signal an : std_logic_vector(3 downto 0);
+    signal dp : std_logic;
     -- o que a ESP aprendeu pela varredura
     type t_vet is array (0 to 3) of std_logic;
     signal z_al, z_deg : t_vet := (others => 'U');
@@ -32,12 +35,20 @@ architecture tb of tb_ponte is
 begin
     clk <= not clk after T/2 when not fim;
 
-    dut: entity work.top_sim
-        generic map (G_TICK => 100)
-        port map (clk, rst, en_zonas, zona_sel, teste_in, forca_a_in, forca_b_in, falha_inj_in,
-                  tcorr_sel, atraso_sel, btn_arm, btn_ack, pir, vib, mic, reed, toq, opt, forca,
-                  echo, trig, led_al, led_deg, sir, cm1, cm2, arm_req, dis_req, hb, ack,
-                  cmd_ack, cmd_ok, rst_en, req, dados, armada, disparo, modo_deg, ea1, ea2, ea3, ea4);
+    dut: entity work.top_g4
+        generic map (G_TICK_DIV => 100, G_SIMULACAO => true)
+        port map (sys_clock => clk, en_zonas => en_zonas, zona_sel => zona_sel, teste_in => teste_in,
+                  forca_a_in => forca_a_in, forca_b_in => forca_b_in, falha_inj_in => falha_inj_in,
+                  tcorr_sel => tcorr_sel, atraso_sel => atraso_sel,
+                  btn_arm_toggle => btn_arm, rst => rst, btn_ack => btn_ack,
+                  led_al => led_al, led_deg => led_deg, sirene => sir,
+                  contramedida_1 => cm1, contramedida_2 => cm2, seg7 => seg7, dp => dp, an => an,
+                  pir => pir, vib => vib, mic => mic, reed => reed, toq => toq, opt => opt,
+                  forca => forca, hc_echo => echo, hc_trig => trig,
+                  esp_arm_req => arm_req, esp_disarm_req => dis_req, esp_heartbeat => hb,
+                  esp_ack => ack, esp_modo_deg => modo_deg, esp_cmd_ack => cmd_ack,
+                  esp_cmd_ok => cmd_ok, esp_rst_en => rst_en, esp_req => req, esp_dados => dados,
+                  esp_armada => armada, esp_disparo => disparo);
 
     -- ESP: le o barramento de zonas (4 fases: REQ sobe, le, ACK sobe, REQ desce, ACK desce)
     esp_barramento: process
@@ -138,7 +149,7 @@ begin
         pir <= '0';
         wait for 20 * MS;                    -- passa o Tcorr de 100 ms? (tcorr_sel=0 -> 100 ticks)
         wait for 120 * MS;
-        confere(ea1 = "101", "zona 1 em AL_DEG (so o PIR)");
+        confere(led_al(0) = '1' and led_deg(0) = '1', "zona 1 em AL_DEG (so o PIR): LD0 e LD4 acesos");
         comando('0', '1', "DESARMAR");
         espera_varredura;
         confere(z_deg(0) = '1', "zona 1 continua com DEG retido depois de desarmar");

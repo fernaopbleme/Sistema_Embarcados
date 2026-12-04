@@ -5,10 +5,22 @@ ponte `esp32/ponte_nuvem_g4`. O `fpga/src` (central_g4_top) é a outra versão, 
 
 | Pasta | O que tem |
 |---|---|
-| `src/` | as fontes dos módulos do block design: `tick_1ms`, `condiciona_sensor`, `mef_zona`, `zona1..4`, `Display` (iguais aos do projeto) e a **`mef_central` v2** |
+| `src/` | os módulos do block design (`tick_1ms`, `condiciona_sensor`, `mef_zona`, `zona1..4`, `Display`, iguais aos do projeto), a **`mef_central` v2** e o **`top_g4`**, o block design escrito em VHDL |
 | `constraints/pino_teste2.xdc` | pinos em uso, com os sensores no JA e a ESP no JB/JC |
-| `vivado/add_fios_esp.tcl` | cria as portas `esp_armada` (JC9) e `esp_disparo` (JC10) no block design |
-| `sim/` | cópia do block design para simulação (`top_sim`) e uma ESP de mentira (`tb_ponte`) |
+| `vivado/criar_projeto_g4.tcl` | **cria o projeto completo e gera o bitstream**, sem block design |
+| `vivado/add_fios_esp.tcl` | só para quem continuar no project_G4 antigo: cria as portas `esp_armada` (JC9) e `esp_disparo` (JC10) |
+| `sim/tb_ponte.vhd` | uma ESP de mentira conversando com o `top_g4` (19 verificações) |
+
+## Projeto completo (recomendado)
+
+Vivado > **Tools > Run Tcl Script…** > `vivado/criar_projeto_g4.tcl`. O script cria o projeto em
+`Sistema_Embarcados-main/vivado_g4` e já manda gerar o bitstream. No fim: **Open Hardware Manager > Program
+Device**.
+
+O `top_g4` liga os módulos como o block design: `al_z`/`deg_z` com a zona 1 no bit 0, `esp_armada = seg_out`,
+`esp_disparo = sirene` e `esp_modo_deg` = OU dos DEG. Ele traz duas coisas a mais: um sincronizador nas chaves
+e outro no reset. Os parâmetros das zonas são os padrões dos módulos. Se no block design algum bloco teve
+parâmetro trocado (duplo clique no bloco), troque o mesmo generic no `top_g4`.
 
 ## O que a mef_central v2 muda
 
@@ -23,7 +35,7 @@ Mesmas portas da versão anterior. Só o lado dos comandos da ESP32 mudou:
 A FPGA espera de 2 a 3 ms as linhas assentarem antes de ler. ARMAR com a central já armada responde OK e não
 mexe no estado. O ACK do barramento de zonas passou por um sincronizador.
 
-## Trocar no Vivado
+## Alternativa: trocar só a mef_central no project_G4 antigo
 
 1. No block design, veja se existem as portas `esp_armada` e `esp_disparo`. Se não existirem, rode
    `source .../add_fios_esp.tcl` no Tcl Console.
@@ -34,7 +46,7 @@ mexe no estado. O ACK do barramento de zonas passou por um sincronizador.
 
 ```bash
 for f in src/tick_1ms.vhd src/condiciona_sensor.vhd src/mef_zona.vhd src/zona1.vhd src/zona2.vhd \
-         src/zona3.vhd src/zona4.vhd src/mef_central.vhd src/Display.vhd sim/top_sim.vhd sim/tb_ponte.vhd; do
+         src/zona3.vhd src/zona4.vhd src/mef_central.vhd src/Display.vhd src/top_g4.vhd sim/tb_ponte.vhd; do
   ghdl -a --std=93c $f
 done
 ghdl -e --std=93c tb_ponte && ghdl -r --std=93c tb_ponte --stop-time=100ms

@@ -28,7 +28,7 @@
  *
  * Botao BOOT da ESP32 (GPIO0): imprime o painel com o estado atual no Monitor Serial.
  *
- * Revisao no repositorio (esp32/ponte_nuvem_g4), compilada no CI com o core 2 e o core 3 da ESP32:
+ * Revisao no repositorio (esp32/ponte_nuvem_g4), compilada no CI com a placa esp32 atual e a 2.0.17:
  *   - FPGA_V2: com a mef_central v2 (fpga/project_G4/src) a ponte manda DISPARAR (JB2 + JB3
  *     juntos: panico por voz e contramedida da IA) e RECONHECER (desarme com a central ja
  *     desarmada). Com a mef_central antiga, ponha false.

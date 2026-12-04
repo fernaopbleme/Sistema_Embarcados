@@ -31,12 +31,12 @@ jobs:
           ghdl -e --std=08 --workdir=/tmp/w08 tb_central_g4
           ghdl -r --std=08 --workdir=/tmp/w08 tb_central_g4 --stop-time=40ms 2>&1 | tee /tmp/tb.log | grep -E "OK|ERRO|FIM"
           grep -q "FIM: 0 erro" /tmp/tb.log
-      - name: project_G4 (block design da placa) com a ESP da ponte simulada
+      - name: project_G4 (top_g4 = o block design da placa) com a ESP da ponte simulada
         working-directory: projeto_G4/fpga/project_G4
         run: |
           mkdir -p /tmp/wg4
           for f in src/tick_1ms.vhd src/condiciona_sensor.vhd src/mef_zona.vhd src/zona1.vhd src/zona2.vhd \
-                   src/zona3.vhd src/zona4.vhd src/mef_central.vhd src/Display.vhd sim/top_sim.vhd sim/tb_ponte.vhd; do
+                   src/zona3.vhd src/zona4.vhd src/mef_central.vhd src/Display.vhd src/top_g4.vhd sim/tb_ponte.vhd; do
             ghdl -a --std=93c --workdir=/tmp/wg4 $f
           done
           ghdl -e --std=93c --workdir=/tmp/wg4 tb_ponte
@@ -44,7 +44,7 @@ jobs:
           grep -q "FIM: 0 erro" /tmp/tbp.log
 
   ponte:
-    name: ESP32 ponte do project_G4 (core 2 e core 3)
+    name: ESP32 ponte do project_G4 (placa esp32 atual e core 2)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -60,8 +60,8 @@ jobs:
           printf -- '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n' > esp32/ca_de_teste.crt
           python3 esp32/gerar_secrets.py
           test -s esp32/ponte_nuvem_g4/secrets.h
+          pio run -d esp32/ponte_nuvem_g4 -e atual
           pio run -d esp32/ponte_nuvem_g4 -e core2
-          pio run -d esp32/ponte_nuvem_g4 -e core3
 
   firmware:
     name: ESP32 (compila + teste da lógica)
