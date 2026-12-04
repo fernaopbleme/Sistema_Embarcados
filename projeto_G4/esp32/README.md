@@ -1,5 +1,10 @@
 # Firmware da ESP32 — responsável: Fernão
 
+> **Na placa:** a Basys roda o project_G4, então a ESP32 grava a **ponte** `ponte_nuvem_g4/` (mesmos
+> tópicos e JSON, outro protocolo com a FPGA). O `secrets.h` é o mesmo: o `gerar_secrets.py` escreve nas
+> duas pastas. Na ponte, `FPGA_V2 = true` exige a `mef_central` v2 (`fpga/project_G4/src`). O `alarme_g4/`
+> abaixo é da FPGA `fpga/src`.
+
 A ESP32 é a ponte entre o FPGA e a nuvem. Ela recebe pelos fios o estado da central e das zonas e publica no
 MQTT. No caminho contrário, recebe os comandos do app e repassa ao FPGA. **Quem decide o alarme é sempre o
 FPGA:** sem Wi-Fi, a casa continua protegida.
