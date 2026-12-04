@@ -11,9 +11,10 @@
 //
 // Segredos (Supabase > Edge Functions > Secrets):
 //   GEMINI_API_KEY   chave grátis do Google AI Studio (aistudio.google.com > Get API key)
-//   GEMINI_MODELO    opcional, padrão gemini-flash-latest
-// Se o modelo estiver sobrecarregado (503) ou no limite (429), tenta os de reserva em seguida:
-// numa emergência a voz não pode depender de um modelo só.
+//   GEMINI_MODELO    opcional: um modelo ou vários separados por vírgula (tentados nessa ordem)
+// Se um modelo estiver sobrecarregado (503), no limite (429), demorar mais de 8 s ou tiver
+// sido aposentado (404), tenta o próximo: numa emergência a voz não pode depender de um só.
+// Os "flash-lite" vêm primeiro: respondem mais rápido e ficam menos sobrecarregados.
 // Publicar com "Enforce JWT verification" DESLIGADO: a função confere o login ela mesma.
 
 const env = (nome: string, padrao = "") => Deno.env.get(nome) ?? padrao;
@@ -21,9 +22,13 @@ const BASE = env("SUPABASE_URL").replace(/\/$/, "");
 const AUTH = env("SUPABASE_AUTH_URL") || BASE + "/auth/v1";
 const CHAVE = env("SUPABASE_SERVICE_ROLE_KEY");
 const GEMINI_KEY = env("GEMINI_API_KEY");
-const MODELOS = [...new Set([env("GEMINI_MODELO", "gemini-flash-latest"),
-  "gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"])];
-const PASSAGEIRO = [429, 500, 503, 504];   // erros que passam: vale tentar outro modelo
+const MODELOS = [...new Set([
+  ...env("GEMINI_MODELO").split(",").map((m) => m.trim().replace(/^models\//, "")).filter(Boolean),
+  "gemini-flash-lite-latest", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-latest",
+  "gemini-3-flash-preview",
+])];
+// erros em que vale tentar outro modelo (404 = modelo aposentado ou não liberado para a conta)
+const PASSAGEIRO = [404, 429, 500, 503, 504];
 const GEMINI_URL = env("GEMINI_URL", "https://generativelanguage.googleapis.com/v1beta/models");
 
 const ACOES = ["ARMAR", "DESARMAR", "RECONHECER", "ISOLAR", "REATIVAR", "DISPARAR", "NENHUMA"] as const;
@@ -84,7 +89,7 @@ async function chamarModelo(modelo: string, partes: unknown[]): Promise<Response
       contents: [{ role: "user", parts: partes }],
       generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: ESQUEMA },
     }),
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(8_000),
   });
 }
 
@@ -102,7 +107,7 @@ async function interpretar(partes: unknown[]): Promise<Interpretacao> {
     const texto = await r.text();
     if (PASSAGEIRO.includes(r.status)) {
       ultimo = `${modelo}: ${r.status}`;
-      console.warn(`Gemini ${modelo} ocupado (${r.status}), tentando outro modelo`);
+      console.warn(`Gemini ${modelo} indisponível (${r.status}), tentando outro modelo`);
       continue;
     }
     if (r.status !== 200) throw new Error(`Gemini ${modelo} ${r.status}: ${texto.slice(0, 300)}`);

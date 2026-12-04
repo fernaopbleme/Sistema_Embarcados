@@ -6,7 +6,7 @@ const F = "http://127.0.0.1:9999";
 const ENV = {
   SUPABASE_URL: F, SUPABASE_SERVICE_ROLE_KEY: "CHAVE", G4_SEGREDO: "s3gr3do",
   NTFY_TOPICO: "g4teste", NTFY_SERVIDOR: F + "/ntfy", EMQX_API: F + "/emqx", EMQX_APP_ID: "a", EMQX_APP_SECRET: "b",
-  GEMINI_API_KEY: "chave-gemini", GEMINI_URL: F + "/gemini", FUSO: "America/Sao_Paulo",
+  GEMINI_API_KEY: "chave-gemini", GEMINI_URL: F + "/gemini", FUSO: "America/Sao_Paulo", GEMINI_MODELO: "models/modelo-do-segredo",
 };
 
 let erros = 0;
@@ -131,6 +131,7 @@ try {
   r = await chama({ audio_base64: "A".repeat(2000), mime: "audio/wav" }, U);
   e = await estado();
   const g = e.log.gemini[0];
+  confere("começa pelo modelo do segredo GEMINI_MODELO", g?.modelo === "modelo-do-segredo", g?.modelo);
   confere("áudio vai para o Gemini como inline_data com a chave", g?.chave === "chave-gemini" &&
     g?.corpo?.contents?.[0]?.parts?.[1]?.inline_data?.mime_type === "audio/wav", g?.corpo?.contents?.[0]?.parts?.[1]);
   confere("pede JSON com esquema (responseSchema)", !!g?.corpo?.generationConfig?.responseSchema);
@@ -144,14 +145,16 @@ try {
   await falso("/__modo", { gemini: { transcricao: "x", acao: "APAGAR_TUDO", zona: 9, confianca: 1 } });
   r = await chama({ texto: "x" }, U);
   confere("ação fora da lista vira NENHUMA", r.corpo.acao === "NENHUMA" && r.corpo.zona === null, r.corpo);
-  // modelo principal sobrecarregado (503, como aconteceu de verdade): usa o de reserva
-  await falso("/__modo", { gemini_ocupados: ["gemini-flash-latest"],
+  // o que aconteceu de verdade: o principal sobrecarregado (503) e o seguinte aposentado (404)
+  await falso("/__modo", { gemini_ocupados: ["modelo-do-segredo", "gemini-flash-lite-latest"], gemini_aposentados: ["gemini-3.5-flash-lite"],
     gemini: { transcricao: "foi alarme falso", acao: "DESARMAR", zona: null, confianca: 0.9 } });
   r = await chama({ texto: "foi alarme falso" }, U);
   e = await estado();
-  confere("503 no modelo principal: responde pelo de reserva", r.status === 200 && r.corpo.acao === "DESARMAR" &&
-    e.log.gemini.at(-1)?.modelo === "gemini-2.5-flash", { r: r.corpo, modelos: e.log.gemini.map((x: { modelo: string }) => x.modelo) });
-  await falso("/__modo", { gemini_ocupados: ["gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"] });
+  const tentados = e.log.gemini.map((x: { modelo: string }) => x.modelo).slice(-4);
+  confere("503 e 404: pula os ocupados e o aposentado, responde pelo próximo", r.status === 200 && r.corpo.acao === "DESARMAR" &&
+    tentados.join(",") === "modelo-do-segredo,gemini-flash-lite-latest,gemini-3.5-flash-lite,gemini-3.1-flash-lite", { r: r.corpo, tentados });
+  await falso("/__modo", { gemini_ocupados: ["modelo-do-segredo", "gemini-flash-lite-latest", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite",
+    "gemini-flash-latest", "gemini-3-flash-preview"] });
   r = await chama({ texto: "foi alarme falso" }, U);
   confere("todos ocupados: 502 com mensagem para tentar de novo", r.status === 502, r);
   await falso("/__modo", { gemini_ocupados: [] });

@@ -121,7 +121,7 @@ como em todo app Supabase. Ela é pública de propósito: sem login, o RLS não 
 2. **Chave do Gemini**: em aistudio.google.com, entre com a conta Google e clique em **Get API key** >
    **Create API key**. Não pede cartão. Guarde a chave no `.env` como `GEMINI_API_KEY=...`.
 3. **Segredos**: em Edge Functions > Secrets, adicione `GEMINI_API_KEY`. O `GEMINI_MODELO` é opcional
-   (padrão `gemini-flash-latest`).
+   (opcional: um ou mais modelos separados por vírgula; sem ele a função usa os flash-lite e depois os flash).
 4. **Funções novas**, pelo mesmo caminho das outras (Via Editor, nome exato, JWT desligado):
    `voz-comando` e `ia-risco`. As duas conferem o login do morador sozinhas.
 5. **Atualize** o código da `mqtt-entrada` (agora calcula o risco) e da `enviar-comando` (manda zona e origem).
