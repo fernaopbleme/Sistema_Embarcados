@@ -10,7 +10,7 @@ from urllib.parse import urlparse, parse_qsl, unquote
 DB = {"estado_atual": [], "eventos": [], "comandos": [], "ia_config": []}
 CHAVE = {"estado_atual": "chave", "eventos": "id", "comandos": "id", "ia_config": "id"}
 LOG = {"ntfy": [], "publish": [], "gemini": []}
-MODO = {"emqx": 200, "gemini": None, "gemini_ocupados": []}   # modelos que respondem 503
+MODO = {"emqx": 200, "gemini": None, "gemini_ocupados": [], "gemini_aposentados": []}   # 503 / 404
 
 
 def ts(v):
@@ -93,7 +93,7 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/__reset":
             for k in DB: DB[k].clear()
             for k in LOG: LOG[k].clear()
-            MODO.update({"emqx": 200, "gemini": None, "gemini_ocupados": []})
+            MODO.update({"emqx": 200, "gemini": None, "gemini_ocupados": [], "gemini_aposentados": []})
             return self._r(200, {})
         if u.path == "/__modo":
             MODO.update(c); return self._r(200, {})
@@ -109,6 +109,8 @@ class H(BaseHTTPRequestHandler):
         if u.path.startswith("/gemini/"):
             modelo = u.path.split("/")[2].split(":")[0]
             LOG["gemini"].append({"modelo": modelo, "chave": self.headers.get("x-goog-api-key"), "corpo": c})
+            if modelo in MODO["gemini_aposentados"]:
+                return self._r(404, {"error": {"code": 404, "message": "no longer available to new users", "status": "NOT_FOUND"}})
             if modelo in MODO["gemini_ocupados"]:
                 return self._r(503, {"error": {"code": 503, "message": "high demand", "status": "UNAVAILABLE"}})
             texto = json.dumps(MODO["gemini"] or {"transcricao": "?", "acao": "NENHUMA", "confianca": 0.2})
