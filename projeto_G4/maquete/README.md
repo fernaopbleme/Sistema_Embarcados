@@ -27,7 +27,7 @@ Os arquivos `parede_*.stl` avulsos continuam na pasta, para reimprimir uma pared
 
 | Arquivo | Qtd | Material | Observação |
 |---|---|---|---|
-| piso_Z1 … piso_Z4 | 1 de cada | PLA | 199,4 × 199,4 mm. Piso na mesa, pilares para cima, sem suporte |
+| piso_Z1 … piso_Z4 | 1 de cada | PLA | 199,4 × 199,4 mm. Piso na mesa, pilares para cima, sem suporte. **v2 (04/12)**: trilhos abertos em cima dos encaixes da chave e 2 pés afastados dos encaixes. Nos pisos impressos antes, corte os trilhos em cima de cada encaixe com alicate de corte ou estilete |
 | kit_paredes_internas | 1 | PLA | as 8 paredes internas em pé, ligadas por pontes finas; aba de 5 mm |
 | kit_paredes_externas | 1 | PLA | as 4 com porta e as 4 com janela em pé; aba de 5 mm |
 | kit_paredes_*_meio | opcional | PLA | metade de cada kit (paredes de 2 cômodos, cerca de 350 g os dois juntos), para quando o rolo não tem os 700 g do kit inteiro |
