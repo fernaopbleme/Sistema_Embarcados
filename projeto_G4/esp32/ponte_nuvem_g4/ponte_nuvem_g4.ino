@@ -93,7 +93,7 @@ const bool LOG_BARRAMENTO    = false;  // true = imprime cada nibble recebido (b
 // Tcorr da chave SW10 (0 = 100 ms, 1 = 3000 ms). O barramento nao separa CONFIRMA (1 sensor, ainda
 // esperando o 2o) de AL_NORMAL: os dois chegam como AL=1 DEG=0. A ponte espera o Tcorr + uma volta
 // da varredura antes de dizer "2 sensores"; se o DEG subir nesse meio tempo, foi "so 1 sensor".
-const int  TCORR_MS          = 100;
+const int  TCORR_MS          = 3000;   // SW10 = 1 (3 s): da tempo de subir os 2 sensores do modo teste a mao
 
 // ============================================================================
 // 3) PINOS (iguais aos dos roteiros que passaram na placa)
