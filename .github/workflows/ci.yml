@@ -44,12 +44,15 @@ jobs:
         with:
           path: ~/.platformio
           key: pio-${{ hashFiles('projeto_G4/esp32/platformio.ini') }}
-      - name: Compila para a ESP32 (PlatformIO)
-        working-directory: projeto_G4/esp32
+      - name: Compila para a ESP32 e gera o .bin único (mesmos scripts da bancada, com dados de mentira)
+        working-directory: projeto_G4
         run: |
-          pip install -q platformio
-          cp alarme_g4/secrets.example.h alarme_g4/secrets.h
-          pio run
+          pip install -q platformio esptool
+          printf 'MQTT_HOST=exemplo.emqxsl.com\nMQTT_PORTA=8883\nMQTT_PREFIXO=g4\nWIFI_SSID=rede\nWIFI_SENHA=senha\nESP_MQTT_SENHA=x\n' > .env
+          printf -- '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n' > esp32/ca_de_teste.crt
+          python3 esp32/gerar_secrets.py
+          bash esp32/gerar_bin_unico.sh
+          test -s esp32/g4_esp32_completo.bin
 
   funcoes:
     name: Edge Functions (Supabase)

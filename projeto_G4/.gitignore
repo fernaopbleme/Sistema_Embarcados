@@ -45,3 +45,9 @@ __pycache__/
 
 # App: URL e chave do Supabase
 app/config.json
+
+# ESP32: binario com senhas dentro, certificado baixado, build do PlatformIO
+esp32/*.bin
+esp32/*.crt
+esp32/*.pem
+esp32/.pio/
