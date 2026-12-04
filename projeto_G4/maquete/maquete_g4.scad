@@ -40,6 +40,9 @@ L_INT = T - N - 2*P + 2*PD - 2*CL;   // parede interna  (148.8)
 HUB   = 2*N + GAP - 2*CL;            // lado do hub     (72.0)
 
 // chave borboleta (encaixe entre modulos, entra por cima)
+// CHAVE = false: modulos so encostados lado a lado, sem recorte nas bordas (escolha do grupo,
+// 04/12: os recortes deixavam a maquete feia). true volta os encaixes.
+CHAVE = false;
 KN = 5; KW = 8; KD = 10; KC = 0.15;
 SOCK_L = [T/2 - 40, T/2 + 40];       // posicoes nas bordas de 199.4
 SOCK_S = [MD/2 - 30, MD/2 + 30];     // posicoes nas bordas de 139.4
@@ -75,7 +78,7 @@ module key2d()
     polygon([[-(KD + GAP/2), -KW], [-GAP/2, -KN], [GAP/2, -KN], [KD + GAP/2, -KW],
              [KD + GAP/2, KW], [GAP/2, KN], [-GAP/2, KN], [-(KD + GAP/2), KW]]);
 
-module place_sockets(W, H, sx, sy) {
+module place_sockets(W, H, sx, sy) if (CHAVE) {
     for (s = sx) { translate([s, 0]) rotate(90) children(); translate([s, H]) rotate(-90) children(); }
     for (s = sy) { translate([0, s]) children(); translate([W, s]) rotate(180) children(); }
 }
