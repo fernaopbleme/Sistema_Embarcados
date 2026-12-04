@@ -36,6 +36,8 @@
  *   - Evento guarda a hora em que aconteceu (nao a hora em que saiu da fila) e so e publicado
  *     com o relogio acertado (a nuvem descarta evento sem "ts").
  *   - Panico com a central desarmada: so o evento ALARME (sem um ARMADO junto).
+ *   - ZONA_VIOLADA espera o Tcorr (TCORR_MS) para separar "2 sensores" de "so 1 sensor": no
+ *     barramento, CONFIRMA e AL_NORMAL chegam iguais (AL=1, DEG=0).
  *   - Fios dos sensores e do ECHO desligados por padrao: pino solto le lixo.
  */
 #include <WiFi.h>
@@ -88,6 +90,10 @@ const bool TEM_FIOS_SENSORES = false;
 const bool TEM_FIO_ECO       = false;
 const int  ECO_LIMITE_CM     = 10;     // mais perto que isso = "sensor 2 da zona 4 ativo"
 const bool LOG_BARRAMENTO    = false;  // true = imprime cada nibble recebido (bom para depurar)
+// Tcorr da chave SW10 (0 = 100 ms, 1 = 3000 ms). O barramento nao separa CONFIRMA (1 sensor, ainda
+// esperando o 2o) de AL_NORMAL: os dois chegam como AL=1 DEG=0. A ponte espera o Tcorr + uma volta
+// da varredura antes de dizer "2 sensores"; se o DEG subir nesse meio tempo, foi "so 1 sensor".
+const int  TCORR_MS          = 100;
 
 // ============================================================================
 // 3) PINOS (iguais aos dos roteiros que passaram na placa)
@@ -130,6 +136,8 @@ enum { C_DESARMADO = 0, C_TEMPO_SAIDA, C_ARMADO, C_ATRASO, C_ALARME };
 const char *NOME_CENTRAL[] = { "DESARMADO", "TEMPO_SAIDA", "ARMADO", "ATRASO", "ALARME" };
 
 bool zAL[5], zDEG[5], zRecebida[5];          // indice 1..4
+bool zConfirma[5];                           // AL=1 DEG=0 ha pouco: ainda pode virar AL_DEG
+uint32_t zAlSubiuMs[5];
 bool sNivel[5][3];                           // [zona][1..2] sensor ativo (ja com debounce)
 bool armada = false, disparo = false, modoDeg = false;
 int  central = -1;                           // ultimo estado calculado (-1 = ainda nao)
@@ -206,7 +214,7 @@ int calculaCentral() {
 // Estado da zona no formato da mef_zona (docs/topicos_mqtt.md)
 const char *nomeZona(int n) {
   if (zAL[n] && zDEG[n]) return "AL_DEG";
-  if (zAL[n])            return "AL_NORMAL";
+  if (zAL[n])            return zConfirma[n] ? "CONFIRMA" : "AL_NORMAL";
   return armada ? "VIGIA" : "MONITORA";
 }
 
@@ -277,10 +285,32 @@ void recebeZona(uint8_t d) {
 
   // "Zona violada" sai uma vez por invasao. Mesmos textos do firmware do repositorio:
   // a IA usa "degradado" no detalhe para saber que foi so 1 sensor.
-  if (al && !alAnt) novoEvento("ZONA_VIOLADA", n, dg ? "so 1 sensor (degradado)" : "2 sensores");
-  // AL ja estava e o DEG subiu depois: o alarme da zona era degradado (sem outro evento)
+  // Com DEG = 1 ja e AL_DEG; com DEG = 0 pode ser CONFIRMA: espera o Tcorr (confirmaZonas).
+  if (al && !alAnt) {
+    if (dg) novoEvento("ZONA_VIOLADA", n, "so 1 sensor (degradado)");
+    else    { zConfirma[n] = true; zAlSubiuMs[n] = millis(); }
+  }
+  if (zConfirma[n] && al && dg) {            // CONFIRMA -> AL_DEG: o 2o sensor nao veio
+    zConfirma[n] = false;
+    novoEvento("ZONA_VIOLADA", n, "so 1 sensor (degradado)");
+  }
+  if (zConfirma[n] && !al) {                 // desarmada antes do fim do Tcorr
+    zConfirma[n] = false;
+    novoEvento("ZONA_VIOLADA", n, "2 sensores");
+  }
   if (!al && dg && !dgAnt) novoEvento("FALHA", n, "zona degradada (sensor travado, isolada ou falha)");
   if (!dg && dgAnt)        novoEvento("FALHA_RESOLVIDA", n, "DEG limpo (BTNL ou sensor voltou)");
+}
+
+// Passou o Tcorr + uma volta da varredura com AL=1 e DEG=0: os 2 sensores confirmaram
+void confirmaZonas() {
+  for (int n = 1; n <= 4; n++) {
+    if (zConfirma[n] && millis() - zAlSubiuMs[n] > (uint32_t)TCORR_MS + 1000) {
+      zConfirma[n] = false;
+      mudouZona[n] = true;                   // CONFIRMA -> AL_NORMAL no app
+      novoEvento("ZONA_VIOLADA", n, "2 sensores");
+    }
+  }
 }
 
 // ============================================================================
@@ -649,6 +679,7 @@ void loop() {
     carimbo(); Serial.println("Barramento voltou.");
   }
   leFiosCentral();
+  confirmaZonas();
   leSensores();
 
   // LED azul: aceso = disparo, pisca = armada
