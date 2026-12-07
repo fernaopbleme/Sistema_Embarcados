@@ -61,7 +61,12 @@ entity top_g4 is
            esp_req        : out STD_LOGIC;
            esp_dados      : out STD_LOGIC_VECTOR(3 downto 0);
            esp_armada     : out STD_LOGIC;
-           esp_disparo    : out STD_LOGIC );
+           esp_disparo    : out STD_LOGIC;
+           -- atuadores de verdade (Pmod JXADC): 3,3 V para o LED de um optoacoplador
+           -- (PC817 com resistor de 330 ohms); o lado de 12 V fica no modulo de potencia
+           act_sirene     : out STD_LOGIC;                      -- JXADC1 (= LD8)
+           act_cm1        : out STD_LOGIC;                      -- JXADC2 (= LD9, estrobo)
+           act_cm2        : out STD_LOGIC );                    -- JXADC3 (= LD10, cerca)
 end top_g4;
 
 architecture Behavioral of top_g4 is
@@ -85,7 +90,7 @@ architecture Behavioral of top_g4 is
     signal atraso_s   : std_logic_vector(1 downto 0);
     signal teste_s, fa_s, fb_s, fi_s, tcorr_s : std_logic;
 
-    signal tick, seg, ack, sir : std_logic;
+    signal tick, seg, ack, sir, cm1, cm2 : std_logic;
     signal al_z, deg_z, teste_z, fa_z, fb_z, fi_z : std_logic_vector(3 downto 0);
     signal ea1, ea2, ea3, ea4, d_ea : std_logic_vector(2 downto 0);
     signal d_arm, d_al, d_deg : std_logic;
@@ -179,7 +184,7 @@ begin
                    al_z => al_z, deg_z => deg_z, ea_z1 => ea1, ea_z2 => ea2, ea_z3 => ea3, ea_z4 => ea4,
                    seg_out => seg, ack_out => ack, teste_z => teste_z, forca_a_z => fa_z,
                    forca_b_z => fb_z, falha_inj_z => fi_z,
-                   sirene => sir, contramedida_1 => contramedida_1, contramedida_2 => contramedida_2,
+                   sirene => sir, contramedida_1 => cm1, contramedida_2 => cm2,
                    disp_armada => d_arm, disp_al => d_al, disp_deg => d_deg,
                    disp_zona_num => d_zn, disp_ea => d_ea,
                    esp_arm_req => esp_arm_req, esp_disarm_req => esp_disarm_req,
@@ -194,6 +199,11 @@ begin
     led_al       <= al_z;
     led_deg      <= deg_z;
     sirene       <= sir;
+    contramedida_1 <= cm1;
+    contramedida_2 <= cm2;
+    act_sirene   <= sir;
+    act_cm1      <= cm1;
+    act_cm2      <= cm2;
     esp_armada   <= seg;
     esp_disparo  <= sir;
     esp_modo_deg <= deg_z(0) or deg_z(1) or deg_z(2) or deg_z(3);

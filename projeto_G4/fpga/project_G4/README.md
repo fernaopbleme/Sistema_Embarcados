@@ -9,6 +9,7 @@ ponte `esp32/ponte_nuvem_g4`. O `fpga/src` (central_g4_top) é a outra versão, 
 | `constraints/pino_teste2.xdc` | pinos em uso, com os sensores no JA e a ESP no JB/JC |
 | `vivado/criar_projeto_g4.tcl` | **cria o projeto completo e gera o bitstream**, sem block design |
 | `vivado/add_fios_esp.tcl` | só para quem continuar no project_G4 antigo: cria as portas `esp_armada` (JC9) e `esp_disparo` (JC10) |
+| JXADC1, JXADC2, JXADC3 | saídas dos atuadores (`act_sirene`, `act_cm1`, `act_cm2`): as mesmas de LD8, LD9 e LD10, para o LED de um optoacoplador PC817 com 330 Ω |
 | `sim/tb_ponte.vhd` | uma ESP de mentira conversando com o `top_g4` (19 verificações) |
 
 ## Projeto completo (recomendado)
