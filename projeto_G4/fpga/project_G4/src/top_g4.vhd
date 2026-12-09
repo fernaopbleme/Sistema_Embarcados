@@ -66,7 +66,7 @@ entity top_g4 is
            -- (PC817 com resistor de 330 ohms); o lado de 12 V fica no modulo de potencia
            act_sirene     : out STD_LOGIC;                      -- JXADC1 (= LD8)
            act_cm1        : out STD_LOGIC;                      -- JXADC2 (= LD9, estrobo)
-           act_cm2        : out STD_LOGIC );                    -- JXADC3 (= LD10, cerca)
+           act_cm2        : out STD_LOGIC );                    -- JXADC3 (cerca: relé de nível baixo, ver abaixo)
 end top_g4;
 
 architecture Behavioral of top_g4 is
@@ -203,7 +203,10 @@ begin
     contramedida_2 <= cm2;
     act_sirene   <= sir;
     act_cm1      <= cm1;
-    act_cm2      <= cm2;
+    -- O modulo de rele da cerca liga com o IN em 0 V (low level trigger) e solta com o IN em
+    -- 3,3 V. Por isso a saida da cerca e invertida: 0 V = cerca ligada. O LD10 continua normal.
+    -- Se um dia o rele for trocado por um de nivel alto (ou ligado por um PC817), volte para cm2.
+    act_cm2      <= not cm2;
     esp_armada   <= seg;
     esp_disparo  <= sir;
     esp_modo_deg <= deg_z(0) or deg_z(1) or deg_z(2) or deg_z(3);
