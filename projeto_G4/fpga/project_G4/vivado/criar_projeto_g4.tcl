@@ -11,8 +11,37 @@
 # O projeto fica em Sistema_Embarcados-main/vivado_g4 e usa os arquivos do repositorio sem
 # copiar: editou em projeto_G4/fpga/project_G4/src, o Vivado ve.
 
-set g4    [file normalize [file join [file dirname [info script]] ..]]
-set saida [file normalize [file join $g4 .. .. .. vivado_g4]]
+set g4 [file normalize [file join [file dirname [info script]] ..]]
+
+# Pasta do projeto: Sistema_Embarcados-main/vivado_g4, ou a que estiver em "destino"
+# (no Tcl Console: set destino C:/Users/Public/vivado_g4  e depois o source deste arquivo).
+# Se nao der para gravar ali (zip aberto sem extrair, pasta protegida, raiz do C:, OneDrive),
+# tenta C:/Users/Public/vivado_g4 e depois a pasta TEMP do usuario.
+proc g4_gravavel {d} {
+    if {[catch {file mkdir $d}]} { return 0 }
+    set t [file join $d .teste_g4]
+    if {[catch {set f [open $t w]; close $f; file delete -force $t}]} { return 0 }
+    return 1
+}
+if {[info exists destino]} {
+    set saida [file normalize $destino]
+} else {
+    set saida [file normalize [file join $g4 .. .. .. vivado_g4]]
+}
+if {[string match "*.zip*" $g4]} {
+    puts "AVISO: o script parece estar dentro do zip. Extraia o zip (Extrair tudo) antes."
+}
+if {![g4_gravavel $saida]} {
+    puts "Nao deu para gravar em $saida"
+    set saida ""
+    set alternativas [list C:/Users/Public/vivado_g4]
+    if {[info exists ::env(TEMP)]} { lappend alternativas [file join $::env(TEMP) vivado_g4] }
+    foreach alt $alternativas {
+        if {[g4_gravavel $alt]} { set saida [file normalize $alt]; break }
+    }
+    if {$saida eq ""} { error "Nenhuma pasta gravavel encontrada. Rode: set destino C:/alguma/pasta/sua  e o source de novo." }
+}
+puts "Criando o projeto em $saida"
 
 create_project g4_completo $saida -part xc7a35tcpg236-1 -force
 set_property target_language VHDL [current_project]
