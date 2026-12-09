@@ -193,3 +193,13 @@ set_property PACKAGE_PIN P17 [get_ports esp_armada]
 set_property IOSTANDARD LVCMOS33 [get_ports esp_armada]
 set_property PACKAGE_PIN R18 [get_ports esp_disparo]
 set_property IOSTANDARD LVCMOS33 [get_ports esp_disparo]
+## ---------------------------------------------------------------------------
+## Atuadores (Pmod JXADC, livre): as mesmas saidas de LD8, LD9 e LD10, para o LED de um
+## optoacoplador PC817 (com 330 ohms em serie). O lado de 12 V fica no modulo de potencia.
+## ---------------------------------------------------------------------------
+set_property PACKAGE_PIN J3 [get_ports act_sirene]
+set_property IOSTANDARD LVCMOS33 [get_ports act_sirene]
+set_property PACKAGE_PIN L3 [get_ports act_cm1]
+set_property IOSTANDARD LVCMOS33 [get_ports act_cm1]
+set_property PACKAGE_PIN M2 [get_ports act_cm2]
+set_property IOSTANDARD LVCMOS33 [get_ports act_cm2]
