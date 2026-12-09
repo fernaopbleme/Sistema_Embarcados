@@ -62,11 +62,11 @@ entity top_g4 is
            esp_dados      : out STD_LOGIC_VECTOR(3 downto 0);
            esp_armada     : out STD_LOGIC;
            esp_disparo    : out STD_LOGIC;
-           -- atuadores de verdade (Pmod JXADC): 3,3 V para o LED de um optoacoplador
-           -- (PC817 com resistor de 330 ohms); o lado de 12 V fica no modulo de potencia
-           act_sirene     : out STD_LOGIC;                      -- JXADC1 (= LD8)
-           act_cm1        : out STD_LOGIC;                      -- JXADC2 (= LD9, estrobo)
-           act_cm2        : out STD_LOGIC );                    -- JXADC3 (cerca: relé de nível baixo, ver abaixo)
+           -- atuadores de verdade (Pmod JXADC), todos ativos em 1: 3,3 V no disparo, 0 V no resto.
+           -- O lado de 12 V fica no circuito de potencia; a Basys so manda o sinal.
+           sirene_en      : out STD_LOGIC;                      -- JXADC1 (J3) = LD8
+           rele_cerca     : out STD_LOGIC;                      -- JXADC2 (L3) = LD10: base do NPN do rele (cerca, LED e buzzer)
+           estrobo_en     : out STD_LOGIC );                    -- JXADC3 (M2) = LD9
 end top_g4;
 
 architecture Behavioral of top_g4 is
@@ -201,12 +201,12 @@ begin
     sirene       <= sir;
     contramedida_1 <= cm1;
     contramedida_2 <= cm2;
-    act_sirene   <= sir;
-    act_cm1      <= cm1;
-    -- O modulo de rele da cerca liga com o IN em 0 V (low level trigger) e solta com o IN em
-    -- 3,3 V. Por isso a saida da cerca e invertida: 0 V = cerca ligada. O LD10 continua normal.
-    -- Se um dia o rele for trocado por um de nivel alto (ou ligado por um PC817), volte para cm2.
-    act_cm2      <= not cm2;
+    -- Cerca: JXADC2 -> 1k -> base de um NPN (2N2222) que puxa o IN do modulo de rele para 0 V.
+    -- Com 1 o rele liga os 12 V da protoboard do 555 (cerca pulsando, LED e buzzer); com 0, e com a
+    -- FPGA ainda sem programa (10k da base para o GND), o rele fica solto. Os tres sao 1 no DISPARO.
+    sirene_en    <= sir;
+    rele_cerca   <= cm2;
+    estrobo_en   <= cm1;
     esp_armada   <= seg;
     esp_disparo  <= sir;
     esp_modo_deg <= deg_z(0) or deg_z(1) or deg_z(2) or deg_z(3);

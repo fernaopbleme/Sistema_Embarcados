@@ -9,8 +9,9 @@ ponte `esp32/ponte_nuvem_g4`. O `fpga/src` (central_g4_top) é a outra versão, 
 | `constraints/pino_teste2.xdc` | pinos em uso, com os sensores no JA e a ESP no JB/JC |
 | `vivado/criar_projeto_g4.tcl` | **cria o projeto completo e gera o bitstream**, sem block design |
 | `vivado/add_fios_esp.tcl` | só para quem continuar no project_G4 antigo: cria as portas `esp_armada` (JC9) e `esp_disparo` (JC10) |
-| JXADC1, JXADC2 | saídas da sirene e do estrobo (`act_sirene`, `act_cm1`): as mesmas de LD8 e LD9, para o LED de um optoacoplador PC817 com 330 Ω |
-| JXADC3 | cerca (`act_cm2`): IN direto do módulo de relé de nível baixo. Invertida: 0 V = cerca ligada (LD10 aceso), 3,3 V = desligada |
+| JXADC2 (L3) | relé da cerca (`rele_cerca`, = LD10): 1 kΩ até a base de um NPN 2N2222 (10 kΩ da base ao GND, emissor no GND, coletor no IN do módulo de relé). 3,3 V no disparo: o relé liga os 12 V da protoboard do 555, e a cerca, o LED e o buzzer pulsam juntos |
+| JXADC1 (J3), JXADC3 (M2) | sirene (`sirene_en`, = LD8) e estrobo (`estrobo_en`, = LD9), livres: também 3,3 V no disparo |
+| JXADC5 | GND comum com o negativo da fonte de 12 V (os 12 V nunca vão para a Basys) |
 | `sim/tb_ponte.vhd` | uma ESP de mentira conversando com o `top_g4` (19 verificações) |
 
 ## Projeto completo (recomendado)
