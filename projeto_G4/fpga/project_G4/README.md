@@ -6,7 +6,7 @@ ponte `esp32/ponte_nuvem_g4`. O `fpga/src` (central_g4_top) é a outra versão, 
 | Pasta | O que tem |
 |---|---|
 | `src/` | os módulos do block design (`tick_1ms`, `condiciona_sensor`, `mef_zona`, `zona1..4`, `Display`, iguais aos do projeto), a **`mef_central` v2** e o **`top_g4`**, o block design escrito em VHDL |
-| `constraints/pino_teste2.xdc` | pinos em uso, com os sensores no JA e a ESP no JB/JC |
+| `constraints/pino_teste2.xdc` | pinos em uso: um Pmod por zona (tabela abaixo) e a ESP no JB/JC |
 | `vivado/criar_projeto_g4.tcl` | **cria o projeto completo e gera o bitstream**, sem block design |
 | `vivado/add_fios_esp.tcl` | só para quem continuar no project_G4 antigo: cria as portas `esp_armada` (JC9) e `esp_disparo` (JC10) |
 | JXADC2 (L3) | relé da cerca (`rele_cerca`, = LD10): 1 kΩ até a base de um NPN 2N2222 (10 kΩ da base ao GND, emissor no GND, coletor no IN do módulo de relé). 3,3 V no disparo: o relé liga os 12 V da protoboard do 555, e a cerca, o LED e o buzzer pulsam juntos |
@@ -56,3 +56,17 @@ ghdl -e --std=93c tb_ponte && ghdl -r --std=93c tb_ponte --stop-time=100ms
 ```
 
 Deve terminar com `FIM: 0 erro(s)`. O CI roda isso em todo pull request.
+
+## Sensores: um Pmod por zona
+
+Cada cabo de zona vai num Pmod só e usa o VCC (3,3 V) e o GND desse Pmod. PIR e HC-SR04 vão no 5 V (VIN da ESP).
+
+| Zona | Pmod | Sinais | Alimentação |
+|---|---|---|---|
+| 1 | JA (fileira de cima) | JA1 = PIR, JA2 = vibração | JA6 = 3,3 V, JA5 e JA11 = GND |
+| 2 | JC | JC1 = microfone, JC10 = reed (pull-up interno, fecha para o GND) | JC6 = 3,3 V, JC5 e JC11 = GND |
+| 3 | JXADC (fileira de baixo) | JXADC7 = toque, JXADC8 = receptor do laser | JXADC12 = 3,3 V, JXADC11 = GND |
+| 4 | JB | JB1 = trig, JB4 = força, JB8 = echo (com divisor 1k/2k) | JB6 = 3,3 V, JB11 = GND |
+
+Mudanças na interface com a ESP: o disparo (GPIO14) saiu do JC10 para o JXADC4. O DEG geral (GPIO5, opcional) saiu do JB8 para o JA9. `esp_heartbeat` (JA7) e `esp_rst_en` (JA8) continuam sem fio.
+

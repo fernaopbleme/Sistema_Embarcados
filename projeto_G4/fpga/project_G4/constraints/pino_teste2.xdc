@@ -100,7 +100,12 @@ set_property IOSTANDARD LVCMOS33 [get_ports {an[2]}]
 set_property PACKAGE_PIN W4 [get_ports {an[3]}]
 set_property IOSTANDARD LVCMOS33 [get_ports {an[3]}]
 
-## PMOD Header JA (Sensores das Zonas 1 a 4 - com Pull-Down interno)
+## ---------------------------------------------------------------------------
+## Sensores: um Pmod por zona (cada cabo de zona vai num Pmod so, com o seu VCC e GND)
+##   Zona 1 -> JA (fileira de cima)      Zona 3 -> JXADC (fileira de baixo)
+##   Zona 4 -> JB (junto com a ESP)      Zona 2 -> JC (junto com a ESP)
+## ---------------------------------------------------------------------------
+## Zona 1 (JA1, JA2)
 set_property PACKAGE_PIN J1 [get_ports pir]
 set_property IOSTANDARD LVCMOS33 [get_ports pir]
 set_property PULLDOWN true [get_ports pir]
@@ -109,31 +114,35 @@ set_property PACKAGE_PIN L2 [get_ports vib]
 set_property IOSTANDARD LVCMOS33 [get_ports vib]
 set_property PULLDOWN true [get_ports vib]
 
-set_property PACKAGE_PIN J2 [get_ports mic]
+## Zona 2 (JC1, JC10). O reed fecha para o GND: pull-up interno no lugar do resistor de 10k
+## (porta fechada = 0, aberta ou fio solto = 1).
+set_property PACKAGE_PIN K17 [get_ports mic]
 set_property IOSTANDARD LVCMOS33 [get_ports mic]
 set_property PULLDOWN true [get_ports mic]
 
-set_property PACKAGE_PIN G2 [get_ports reed]
+set_property PACKAGE_PIN R18 [get_ports reed]
 set_property IOSTANDARD LVCMOS33 [get_ports reed]
-set_property PULLDOWN true [get_ports reed]
+set_property PULLUP true [get_ports reed]
 
-set_property PACKAGE_PIN H1 [get_ports toq]
+## Zona 3 (JXADC7, JXADC8)
+set_property PACKAGE_PIN K3 [get_ports toq]
 set_property IOSTANDARD LVCMOS33 [get_ports toq]
 set_property PULLDOWN true [get_ports toq]
 
-set_property PACKAGE_PIN K2 [get_ports opt]
+set_property PACKAGE_PIN M3 [get_ports opt]
 set_property IOSTANDARD LVCMOS33 [get_ports opt]
 set_property PULLDOWN true [get_ports opt]
 
-set_property PACKAGE_PIN H2 [get_ports forca]
+## Zona 4 (JB1 = trig, JB4 = forca, JB8 = echo, depois do divisor 1k/2k)
+set_property PACKAGE_PIN B16 [get_ports forca]
 set_property IOSTANDARD LVCMOS33 [get_ports forca]
 set_property PULLDOWN true [get_ports forca]
 
-set_property PACKAGE_PIN G3 [get_ports hc_echo]
+set_property PACKAGE_PIN A17 [get_ports hc_echo]
 set_property IOSTANDARD LVCMOS33 [get_ports hc_echo]
 set_property PULLDOWN true [get_ports hc_echo]
 
-## PMOD Header JB (Ultrassonico Trig + Interface ESP32)
+## PMOD Header JB (zona 4: ultrassonico trig; o resto e a interface com a ESP32)
 set_property PACKAGE_PIN A14 [get_ports hc_trig]
 set_property IOSTANDARD LVCMOS33 [get_ports hc_trig]
 
@@ -145,16 +154,11 @@ set_property PACKAGE_PIN B15 [get_ports esp_disarm_req]
 set_property IOSTANDARD LVCMOS33 [get_ports esp_disarm_req]
 set_property PULLDOWN true [get_ports esp_disarm_req]
 
-set_property PACKAGE_PIN B16 [get_ports esp_heartbeat]
-set_property IOSTANDARD LVCMOS33 [get_ports esp_heartbeat]
-set_property PULLDOWN true [get_ports esp_heartbeat]
 
 set_property PACKAGE_PIN A15 [get_ports esp_ack]
 set_property IOSTANDARD LVCMOS33 [get_ports esp_ack]
 set_property PULLDOWN true [get_ports esp_ack]
 
-set_property PACKAGE_PIN A17 [get_ports esp_modo_deg]
-set_property IOSTANDARD LVCMOS33 [get_ports esp_modo_deg]
 
 set_property PACKAGE_PIN C15 [get_ports esp_cmd_ack]
 set_property IOSTANDARD LVCMOS33 [get_ports esp_cmd_ack]
@@ -162,9 +166,7 @@ set_property IOSTANDARD LVCMOS33 [get_ports esp_cmd_ack]
 set_property PACKAGE_PIN C16 [get_ports esp_cmd_ok]
 set_property IOSTANDARD LVCMOS33 [get_ports esp_cmd_ok]
 
-## PMOD Header JC (Interface ESP32 - Saidas para o ESP32)
-set_property PACKAGE_PIN K17 [get_ports esp_rst_en]
-set_property IOSTANDARD LVCMOS33 [get_ports esp_rst_en]
+## PMOD Header JC (interface com a ESP32; JC1 e JC10 sao da zona 2, acima)
 
 set_property PACKAGE_PIN M18 [get_ports esp_req]
 set_property IOSTANDARD LVCMOS33 [get_ports esp_req]
@@ -191,8 +193,20 @@ set_property CONFIG_VOLTAGE 3.3 [current_design]
 ## ---------------------------------------------------------------------------
 set_property PACKAGE_PIN P17 [get_ports esp_armada]
 set_property IOSTANDARD LVCMOS33 [get_ports esp_armada]
-set_property PACKAGE_PIN R18 [get_ports esp_disparo]
+## esp_disparo saiu do JC10 (agora da zona 2) e foi para o JXADC4
+set_property PACKAGE_PIN N2 [get_ports esp_disparo]
 set_property IOSTANDARD LVCMOS33 [get_ports esp_disparo]
+
+## Portas da ESP sem fio (ou opcionais), guardadas no JA de baixo para liberar JB4, JB8 e JC1:
+## JA7 = esp_heartbeat (entrada, a ponte nao usa), JA8 = esp_rst_en (nunca ligar no EN da ESP),
+## JA9 = esp_modo_deg (DEG geral, opcional: GPIO5 da ESP)
+set_property PACKAGE_PIN H1 [get_ports esp_heartbeat]
+set_property IOSTANDARD LVCMOS33 [get_ports esp_heartbeat]
+set_property PULLDOWN true [get_ports esp_heartbeat]
+set_property PACKAGE_PIN K2 [get_ports esp_rst_en]
+set_property IOSTANDARD LVCMOS33 [get_ports esp_rst_en]
+set_property PACKAGE_PIN H2 [get_ports esp_modo_deg]
+set_property IOSTANDARD LVCMOS33 [get_ports esp_modo_deg]
 ## ---------------------------------------------------------------------------
 ## Atuadores (Pmod JXADC), todos ativos em 1 (3,3 V no disparo). O lado de 12 V fica no
 ## circuito de potencia. JXADC2 = rele da cerca: 1k ate a base de um NPN 2N2222 (10k da base ao
