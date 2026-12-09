@@ -64,9 +64,9 @@ entity top_g4 is
            esp_disparo    : out STD_LOGIC;
            -- atuadores de verdade (Pmod JXADC), todos ativos em 1: 3,3 V no disparo, 0 V no resto.
            -- O lado de 12 V fica no circuito de potencia; a Basys so manda o sinal.
-           cerca_en       : out STD_LOGIC;                      -- JXADC1 (J3) = LD10: pino 4 do 555 (R4 330 + R5 1k)
-           estrobo_en     : out STD_LOGIC;                      -- JXADC2 (L3) = LD9
-           sirene_en      : out STD_LOGIC );                    -- JXADC3 (M2) = LD8
+           sirene_en      : out STD_LOGIC;                      -- JXADC1 (J3) = LD8
+           rele_cerca     : out STD_LOGIC;                      -- JXADC2 (L3) = LD10: base do NPN do rele (cerca, LED e buzzer)
+           estrobo_en     : out STD_LOGIC );                    -- JXADC3 (M2) = LD9
 end top_g4;
 
 architecture Behavioral of top_g4 is
@@ -201,11 +201,12 @@ begin
     sirene       <= sir;
     contramedida_1 <= cm1;
     contramedida_2 <= cm2;
-    -- Cerca: 555 + TIP122 (sem rele). Com 1 o 555 sai do reset e pulsa a cerca em 12 V;
-    -- com 0 (e com a FPGA ainda sem programa, pelo R5 de 1k) o 555 fica em reset e a cerca desligada.
-    cerca_en     <= cm2;
-    estrobo_en   <= cm1;
+    -- Cerca: JXADC2 -> 1k -> base de um NPN (2N2222) que puxa o IN do modulo de rele para 0 V.
+    -- Com 1 o rele liga os 12 V da protoboard do 555 (cerca pulsando, LED e buzzer); com 0, e com a
+    -- FPGA ainda sem programa (10k da base para o GND), o rele fica solto. Os tres sao 1 no DISPARO.
     sirene_en    <= sir;
+    rele_cerca   <= cm2;
+    estrobo_en   <= cm1;
     esp_armada   <= seg;
     esp_disparo  <= sir;
     esp_modo_deg <= deg_z(0) or deg_z(1) or deg_z(2) or deg_z(3);
