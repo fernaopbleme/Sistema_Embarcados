@@ -12,14 +12,28 @@
 --
 -- A mais que o block design: sincronizador de 2 flip-flops nas chaves e no reset.
 -- G_SIMULACAO = true encurta os tempos das zonas (so para o testbench).
+--
+-- Este e o arquivo "de cima" (top level): nao tem logica propria, so liga os
+-- blocos entre si e aos pinos da placa (os pinos estao no pino_teste2.xdc).
+--
+--   chaves/botoes --> [sincronizador] --+
+--                                       v
+--   sensores --> zona1 | zona2 | zona3 | zona4 --AL,DEG--> mef_central --> Display
+--                 ^ tick_1ms (1 ms)            ^              |  |  |
+--                 +--- seg (armada), ack ------+              |  |  +--> LEDs, sirene, estrobo, rele da cerca
+--                                                             |  +-----> ESP32 (barramento e comandos)
+--                                                             +--------> chaves de teste para a zona escolhida
+--
+-- Para mudar a polaridade de um sensor, troque o G_INVERTE_* da zona aqui
+-- embaixo e gere o bitstream de novo.
 ----------------------------------------------------------------------------------
 library IEEE;
 use IEEE.STD_LOGIC_1164.ALL;
 
 entity top_g4 is
     Generic ( G_TICK_DIV  : positive := 100_000;      -- 100 MHz / 100_000 = 1 ms
-              G_SIMULACAO : boolean  := false );
-    Port ( sys_clock      : in  STD_LOGIC;
+              G_SIMULACAO : boolean  := false );            -- true so no testbench (tempos curtos)
+    Port ( sys_clock      : in  STD_LOGIC;                      -- clock de 100 MHz (pino W5)
            -- chaves
            en_zonas       : in  STD_LOGIC_VECTOR(3 downto 0);   -- SW0..SW3
            zona_sel       : in  STD_LOGIC_VECTOR(1 downto 0);   -- SW5..SW4
@@ -43,25 +57,25 @@ entity top_g4 is
            seg7           : out STD_LOGIC_VECTOR(6 downto 0);
            dp             : out STD_LOGIC;
            an             : out STD_LOGIC_VECTOR(3 downto 0);
-           -- sensores (Pmod JA) e trigger do ultrassonico (JB1)
-           pir, vib       : in  STD_LOGIC;                      -- zona 1
-           mic, reed      : in  STD_LOGIC;                      -- zona 2
-           toq, opt       : in  STD_LOGIC;                      -- zona 3
-           forca, hc_echo : in  STD_LOGIC;                      -- zona 4
-           hc_trig        : out STD_LOGIC;
-           -- ESP32 (Pmods JB e JC)
-           esp_arm_req    : in  STD_LOGIC;
-           esp_disarm_req : in  STD_LOGIC;
-           esp_heartbeat  : in  STD_LOGIC;
-           esp_ack        : in  STD_LOGIC;
-           esp_modo_deg   : out STD_LOGIC;
-           esp_cmd_ack    : out STD_LOGIC;
-           esp_cmd_ok     : out STD_LOGIC;
-           esp_rst_en     : out STD_LOGIC;
-           esp_req        : out STD_LOGIC;
-           esp_dados      : out STD_LOGIC_VECTOR(3 downto 0);
-           esp_armada     : out STD_LOGIC;
-           esp_disparo    : out STD_LOGIC;
+           -- sensores: um Pmod por zona
+           pir, vib       : in  STD_LOGIC;                      -- zona 1: JA1, JA2
+           mic, reed      : in  STD_LOGIC;                      -- zona 2: JC1, JC10
+           toq, opt       : in  STD_LOGIC;                      -- zona 3: JXADC7, JXADC8
+           forca, hc_echo : in  STD_LOGIC;                      -- zona 4: JB4, JB8 (ECHO pelo divisor)
+           hc_trig        : out STD_LOGIC;                      -- zona 4: JB1 (TRIG do ultrassonico)
+           -- ESP32 (Pmods JB, JC e alguns pinos do JA e JXADC)
+           esp_arm_req    : in  STD_LOGIC;                      -- JB2  <- GPIO16 (ARM)
+           esp_disarm_req : in  STD_LOGIC;                      -- JB3  <- GPIO17 (DISARM)
+           esp_heartbeat  : in  STD_LOGIC;                      -- JA7  (nao usado pela ponte atual)
+           esp_ack        : in  STD_LOGIC;                      -- JB7  <- GPIO23 (ACK do barramento)
+           esp_modo_deg   : out STD_LOGIC;                      -- JA9  -> GPIO5  (DEG geral)
+           esp_cmd_ack    : out STD_LOGIC;                      -- JB9  -> GPIO36 (recebi o comando)
+           esp_cmd_ok     : out STD_LOGIC;                      -- JB10 -> GPIO15 (aceitei/recusei)
+           esp_rst_en     : out STD_LOGIC;                      -- JA8  (nao ligado ao EN)
+           esp_req        : out STD_LOGIC;                      -- JC2  -> GPIO4  (REQ do barramento)
+           esp_dados      : out STD_LOGIC_VECTOR(3 downto 0);   -- JC3, JC4, JC7, JC8 -> GPIO18, 19, 21, 22
+           esp_armada     : out STD_LOGIC;                      -- JC9  -> GPIO13 (central armada)
+           esp_disparo    : out STD_LOGIC;                      -- JXADC4 -> GPIO14 (disparo)
            -- atuadores de verdade (Pmod JXADC), todos ativos em 1: 3,3 V no disparo, 0 V no resto.
            -- O lado de 12 V fica no circuito de potencia; a Basys so manda o sinal.
            sirene_en      : out STD_LOGIC;                      -- JXADC1 (J3) = LD8
@@ -77,6 +91,8 @@ architecture Behavioral of top_g4 is
     end function;
 
     signal clk : std_logic;
+    -- Sincronizadores: rst_a -> rst_b -> rst_s (reset) e sw_a -> sw_b (13 chaves).
+    -- O reset comeca em '1' para o circuito ligar ja resetado.
     signal rst_a, rst_b, rst_s : std_logic := '1';
     signal sw_a, sw_b : std_logic_vector(12 downto 0) := (others => '0');
     attribute ASYNC_REG : string;
@@ -85,16 +101,18 @@ architecture Behavioral of top_g4 is
     attribute ASYNC_REG of rst_a : signal is "TRUE";
     attribute ASYNC_REG of rst_b : signal is "TRUE";
 
+    -- Chaves ja sincronizadas (sufixo _s)
     signal en_s       : std_logic_vector(3 downto 0);
     signal zsel_s     : std_logic_vector(1 downto 0);
     signal atraso_s   : std_logic_vector(1 downto 0);
     signal teste_s, fa_s, fb_s, fi_s, tcorr_s : std_logic;
 
-    signal tick, seg, ack, sir, cm1, cm2 : std_logic;
-    signal al_z, deg_z, teste_z, fa_z, fb_z, fi_z : std_logic_vector(3 downto 0);
-    signal ea1, ea2, ea3, ea4, d_ea : std_logic_vector(2 downto 0);
-    signal d_arm, d_al, d_deg : std_logic;
-    signal d_zn : std_logic_vector(3 downto 0);
+    -- Fios internos entre os blocos
+    signal tick, seg, ack, sir, cm1, cm2 : std_logic;                    -- 1 ms, armada, reconhecer, sirene, contramedidas
+    signal al_z, deg_z, teste_z, fa_z, fb_z, fi_z : std_logic_vector(3 downto 0);  -- um bit por zona (bit 0 = zona 1)
+    signal ea1, ea2, ea3, ea4, d_ea : std_logic_vector(2 downto 0);      -- estado de cada zona; d_ea = o exibido
+    signal d_arm, d_al, d_deg : std_logic;                               -- o que vai para o display
+    signal d_zn : std_logic_vector(3 downto 0);                          -- numero da zona exibida
 begin
     clk <= sys_clock;
 
@@ -109,6 +127,7 @@ begin
             rst_s <= rst_b;
         end if;
     end process;
+    -- Separa o vetor sincronizado de volta em cada chave
     en_s     <= sw_b(3 downto 0);
     zsel_s   <= sw_b(5 downto 4);
     teste_s  <= sw_b(6);
@@ -118,10 +137,15 @@ begin
     tcorr_s  <= sw_b(10);
     atraso_s <= sw_b(12 downto 11);
 
+    -- Base de tempo de 1 ms para todos os blocos
     base_tempo: entity work.tick_1ms
         generic map ( G_DIVISOR => G_TICK_DIV )
         port map ( clk => clk, rst => rst_s, tick => tick );
 
+    -- As 4 zonas. t(real, simulacao): o primeiro valor vale na placa, o segundo
+    -- so no testbench. Filtros em ciclos de 10 ns; HOLD, TRAV e DIAG em ms.
+
+    -- Zona 1 (noroeste): PIR + vibracao. 30 s de diagnostico para o PIR aquecer.
     z1: entity work.zona1
         generic map ( G_DIAG_MS     => t(30_000, 5),
                       G_FILTRO_PIR  => t(2_000_000, 10),
@@ -135,6 +159,7 @@ begin
                    forca_b => fb_z(0), falha_inj => fi_z(0), ack => ack, tcorr_sel => tcorr_s,
                    al_z1 => al_z(0), deg_z1 => deg_z(0), ea_z1 => ea1 );
 
+    -- Zona 2 (nordeste): microfone + reed
     z2: entity work.zona2
         generic map ( G_DIAG_MS      => t(2_000, 5),
                       G_FILTRO_MIC   => t(10_000, 10),
@@ -150,6 +175,7 @@ begin
                    forca_b => fb_z(1), falha_inj => fi_z(1), ack => ack, tcorr_sel => tcorr_s,
                    al_z2 => al_z(1), deg_z2 => deg_z(1), ea_z2 => ea2 );
 
+    -- Zona 3 (sudoeste): toque + barreira optica
     z3: entity work.zona3
         generic map ( G_DIAG_MS     => t(3_000, 5),
                       G_FILTRO_TOQ  => t(2_000_000, 10),
@@ -165,6 +191,7 @@ begin
                    forca_b => fb_z(2), falha_inj => fi_z(2), ack => ack, tcorr_sel => tcorr_s,
                    al_z3 => al_z(2), deg_z3 => deg_z(2), ea_z3 => ea3 );
 
+    -- Zona 4 (sudeste): forca + ultrassonico (o HC-SR04 e medido dentro da zona4)
     z4: entity work.zona4
         generic map ( G_DIAG_MS      => t(2_000, 5),
                       G_FILTRO_FORCA => t(2_000_000, 10),
@@ -176,6 +203,7 @@ begin
                    forca_a => fa_z(3), forca_b => fb_z(3), falha_inj => fi_z(3), ack => ack,
                    tcorr_sel => tcorr_s, al_z4 => al_z(3), deg_z4 => deg_z(3), ea_z4 => ea4 );
 
+    -- Central: junta as 4 zonas, decide o disparo e fala com a ESP32
     central: entity work.mef_central
         port map ( clk => clk, rst => rst_s, tick_ms => tick,
                    btn_arm_toggle => btn_arm_toggle, btn_ack => btn_ack, zona_sel => zsel_s,
@@ -192,10 +220,12 @@ begin
                    esp_cmd_ack => esp_cmd_ack, esp_cmd_ok => esp_cmd_ok, esp_rst_en => esp_rst_en,
                    esp_req => esp_req, esp_dados => esp_dados );
 
+    -- Display de 7 segmentos
     display: entity work.Display
         port map ( clk => clk, armada => d_arm, al => d_al, deg => d_deg, teste => teste_s,
                    zona_num => d_zn, ea => d_ea, an => an, seg7 => seg7, dp => dp );
 
+    -- LEDs da placa: alarme e DEG de cada zona, sirene e contramedidas
     led_al       <= al_z;
     led_deg      <= deg_z;
     sirene       <= sir;
@@ -207,7 +237,8 @@ begin
     sirene_en    <= sir;
     rele_cerca   <= cm2;
     estrobo_en   <= cm1;
+    -- Fios diretos para a ESP32
     esp_armada   <= seg;
     esp_disparo  <= sir;
-    esp_modo_deg <= deg_z(0) or deg_z(1) or deg_z(2) or deg_z(3);
+    esp_modo_deg <= deg_z(0) or deg_z(1) or deg_z(2) or deg_z(3);   -- alguma zona com DEG
 end Behavioral;
