@@ -159,7 +159,7 @@ begin
                       G_TRAV_TOQ_MS => 30_000,
                       G_TRAV_OPT_MS => 10_000,
                       G_INVERTE_TOQ => false,
-                      G_INVERTE_OPT => true )               -- receptor em 0 = feixe cortado
+                      G_INVERTE_OPT => false )              -- modulo LDR: 0 V com o laser, 1 com o feixe cortado
         port map ( clk => clk, rst => rst_s, tick_ms => tick, toq => toq, opt => opt,
                    seg => seg, en_z3 => en_s(2), teste => teste_z(2), forca_a => fa_z(2),
                    forca_b => fb_z(2), falha_inj => fi_z(2), ack => ack, tcorr_sel => tcorr_s,
