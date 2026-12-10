@@ -170,7 +170,7 @@ begin
                       G_FILTRO_FORCA => t(2_000_000, 10),
                       G_HOLD_FORCA   => t(1_000, 2),
                       G_TRAV_FORCA   => 30_000,
-                      G_INVERTE_F    => false )
+                      G_INVERTE_F    => true )              -- modulo de forca: D0 3,1 V solto, 0,9 V apertado
         port map ( clk => clk, rst => rst_s, tick_ms => tick, forca => forca, hc_echo => hc_echo,
                    hc_trig => hc_trig, seg => seg, en_z4 => en_s(3), teste => teste_z(3),
                    forca_a => fa_z(3), forca_b => fb_z(3), falha_inj => fi_z(3), ack => ack,
