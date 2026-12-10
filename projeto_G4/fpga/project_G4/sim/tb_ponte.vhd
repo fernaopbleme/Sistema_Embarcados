@@ -18,7 +18,7 @@ architecture tb of tb_ponte is
     signal teste_in, forca_a_in, forca_b_in, falha_inj_in, tcorr_sel : std_logic := '0';
     signal btn_arm, btn_ack : std_logic := '0';
     signal pir, vib, mic, reed, toq, forca, echo : std_logic := '0';
-    signal opt : std_logic := '1';                -- laser chegando no receptor (feixe inteiro)
+    signal opt : std_logic := '0';                -- laser chegando no receptor (feixe inteiro: LDR em 0 V)
     signal trig, sir, cm1, cm2 : std_logic;
     signal led_al, led_deg : std_logic_vector(3 downto 0);
     signal arm_req, dis_req, hb, ack : std_logic := '0';
