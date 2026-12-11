@@ -1,1 +1,0 @@
-Abra g4_bd.xpr no Vivado 2018.2 ou mais novo e clique em IP Integrator > Open Block Design.

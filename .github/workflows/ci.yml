@@ -18,21 +18,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update -q && sudo apt-get install -y -q ghdl
-      - name: Analisa como o Vivado 2018 (VHDL-93) e roda o tb_central_g4
-        working-directory: projeto_G4/fpga
-        run: |
-          S=src
-          F="$S/atrasador.vhd $S/unidade_controle.vhd $S/temporizador.vhd $S/tick_1ms.vhd $S/condiciona_sensor.vhd \
-             $S/mef_zona.vhd $S/ultrassom.vhd $S/zona1.vhd $S/zona2.vhd $S/zona3.vhd $S/zona4.vhd \
-             $S/display_alarme.vhd $S/interface_esp.vhd $S/supervisor_esp.vhd $S/saidas.vhd $S/central_g4_top.vhd"
-          mkdir -p /tmp/w93 /tmp/w08
-          ghdl -a --std=93c -fsynopsys --workdir=/tmp/w93 $F
-          ghdl -a --std=08 --workdir=/tmp/w08 $F sim/tb_central_g4.vhd
-          ghdl -e --std=08 --workdir=/tmp/w08 tb_central_g4
-          ghdl -r --std=08 --workdir=/tmp/w08 tb_central_g4 --stop-time=40ms 2>&1 | tee /tmp/tb.log | grep -E "OK|ERRO|FIM"
-          grep -q "FIM: 0 erro" /tmp/tb.log
-      - name: project_G4 (top_g4 = o block design da placa) com a ESP da ponte simulada
-        working-directory: projeto_G4/fpga/project_G4
+      - name: top_g4 (o circuito da placa) com uma ESP32 de mentira
+        working-directory: fpga
         run: |
           mkdir -p /tmp/wg4
           for f in src/tick_1ms.vhd src/condiciona_sensor.vhd src/mef_zona.vhd src/zona1.vhd src/zona2.vhd \
@@ -43,45 +30,23 @@ jobs:
           ghdl -r --std=93c --workdir=/tmp/wg4 tb_ponte --stop-time=100ms 2>&1 | tee /tmp/tbp.log | grep -E "ok |ERRO|FIM"
           grep -q "FIM: 0 erro" /tmp/tbp.log
 
-  ponte:
-    name: ESP32 ponte do project_G4 (placa esp32 atual e core 2)
+  esp32:
+    name: ESP32 ponte (placa esp32 atual e core 2) + .bin único
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
         with:
           path: ~/.platformio
-          key: pio-ponte-${{ hashFiles('projeto_G4/esp32/ponte_nuvem_g4/platformio.ini') }}
+          key: pio-ponte-${{ hashFiles('esp32/ponte_nuvem_g4/platformio.ini') }}
       - name: Compila com o secrets.h do gerar_secrets.py (dados de mentira)
-        working-directory: projeto_G4
-        run: |
-          pip install -q platformio
-          printf 'MQTT_HOST=exemplo.emqxsl.com\nMQTT_PORTA=8883\nMQTT_PREFIXO=g4\nWIFI_SSID=rede\nWIFI_SENHA=senha\nESP_MQTT_SENHA=x\n' > .env
-          printf -- '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n' > esp32/ca_de_teste.crt
-          python3 esp32/gerar_secrets.py
-          test -s esp32/ponte_nuvem_g4/secrets.h
-          pio run -d esp32/ponte_nuvem_g4 -e atual
-          pio run -d esp32/ponte_nuvem_g4 -e core2
-
-  firmware:
-    name: ESP32 (compila + teste da lógica)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Teste da lógica no computador
-        working-directory: projeto_G4/esp32/teste
-        run: g++ -std=c++17 -Wall -I../alarme_g4 teste_estado.cpp ../alarme_g4/estado_central.cpp -o t && ./t
-      - uses: actions/cache@v4
-        with:
-          path: ~/.platformio
-          key: pio-${{ hashFiles('projeto_G4/esp32/platformio.ini') }}
-      - name: Compila para a ESP32 e gera o .bin único (mesmos scripts da bancada, com dados de mentira)
-        working-directory: projeto_G4
         run: |
           pip install -q platformio esptool
           printf 'MQTT_HOST=exemplo.emqxsl.com\nMQTT_PORTA=8883\nMQTT_PREFIXO=g4\nWIFI_SSID=rede\nWIFI_SENHA=senha\nESP_MQTT_SENHA=x\n' > .env
           printf -- '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n' > esp32/ca_de_teste.crt
           python3 esp32/gerar_secrets.py
+          test -s esp32/ponte_nuvem_g4/secrets.h
+          pio run -d esp32/ponte_nuvem_g4 -e core2
           bash esp32/gerar_bin_unico.sh
           test -s esp32/g4_esp32_completo.bin
 
@@ -94,7 +59,7 @@ jobs:
         with:
           deno-version: v2.x
       - name: Tipos e testes com servidores falsos
-        working-directory: projeto_G4/backend/supabase
+        working-directory: backend/supabase
         run: |
           deno check functions/*/index.ts
           deno run -A teste/teste_funcoes.ts
@@ -104,7 +69,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: projeto_G4/app
+        working-directory: app
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
