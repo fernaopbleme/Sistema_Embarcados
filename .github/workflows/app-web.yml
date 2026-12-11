@@ -1,4 +1,4 @@
-# Publica o app Flutter (versão web) no GitHub Pages a cada push na main que mexe em projeto_G4/app.
+# Publica o app Flutter (versão web) no GitHub Pages a cada push na main que mexe em app/.
 # Endereço: https://fernaopbleme.github.io/Sistema_Embarcados/
 #
 # Precisa uma vez (Settings do repositório):
@@ -11,7 +11,7 @@ name: App web (GitHub Pages)
 on:
   push:
     branches: [main]
-    paths: ["projeto_G4/app/**", ".github/workflows/app-web.yml"]
+    paths: ["app/**", ".github/workflows/app-web.yml"]
   workflow_dispatch:
 
 permissions:
@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: projeto_G4/app
+        working-directory: app
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -47,7 +47,7 @@ jobs:
       - run: flutter build web --release --base-href /${{ github.event.repository.name }}/ --dart-define-from-file=config.json
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: projeto_G4/app/build/web
+          path: app/build/web
 
   deploy:
     needs: build
